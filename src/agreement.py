@@ -24,10 +24,12 @@ _WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 _JOINS = re.compile(r"\s*(?:,\s*(?:et|ou|mais|puis)?|\s(?:et|ou|mais|puis))\s+", re.IGNORECASE)
 
 _SKIPPED = frozenset(
-    'pas plus jamais très trop un peu assez si tellement vraiment plutôt encore déjà toujours '
+    'pas plus jamais très trop peu assez si tellement vraiment plutôt encore déjà toujours '
     'du bien mal tout toute aussi donc quand même moins presque enfin rien point juste '
     'super hyper toujours souvent parfois vite trop'.split())
 _MAX_SKIPPED = 4
+# "un peu fatigué", but "un bébé" is a noun.
+_A_LITTLE = re.compile(r"\s*un\s+peu\b", re.IGNORECASE)
 # "je me suis dit", "je me suis demandé": nothing to agree with.
 _INVARIABLE_REFLEXIVES = frozenset(
     'dit demandé parlé permis imposé juré rappelé fait plu rendu acheté offert imaginé '
@@ -89,6 +91,9 @@ class Agreement:
     def _described(text, position):
         """The next word that is not an adverb, if only spaces lead to it."""
         for _ in range(_MAX_SKIPPED + 1):
+            a_little = _A_LITTLE.match(text, position)
+            if a_little:
+                position = a_little.end()
             word = _WORD.match(text, position + len(text[position:]) - len(text[position:].lstrip()))
             if not word:
                 return None

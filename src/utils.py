@@ -106,7 +106,7 @@ class ConfigManager:
         if config_path and os.path.isfile(config_path):
             try:
                 with open(config_path, 'r') as file:
-                    user_config = yaml.safe_load(file)
+                    user_config = yaml.safe_load(file) or {}
                     deep_update(self.config, user_config)
             except yaml.YAMLError:
                 print("Error in configuration file. Using default configuration.")
@@ -116,8 +116,10 @@ class ConfigManager:
         """Save the current configuration to a YAML file."""
         if cls._instance is None:
             raise RuntimeError("ConfigManager not initialized")
-        with open(config_path, 'w') as file:
+        unfinished_path = config_path + '.tmp'
+        with open(unfinished_path, 'w') as file:
             yaml.dump(cls._instance.config, file, default_flow_style=False)
+        os.replace(unfinished_path, config_path)  # never leaves half a file
 
     @classmethod
     def reload_config(cls):

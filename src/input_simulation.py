@@ -48,11 +48,16 @@ class InputSimulator:
 
     def _terminate_dotool(self):
         """
-        Terminate the dotool process if it's running.
+        Let dotool type what it was given, then end it.
         """
-        if self.dotool_process:
+        if not self.dotool_process:
+            return
+        try:
+            self.dotool_process.stdin.close()  # dotool ends after its last command
+            self.dotool_process.wait(timeout=self.remaining_typing_seconds() + 1)
+        except (OSError, subprocess.TimeoutExpired):
             os.kill(self.dotool_process.pid, signal.SIGINT)
-            self.dotool_process = None
+        self.dotool_process = None
 
     def typewrite(self, text):
         """

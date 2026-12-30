@@ -1177,7 +1177,8 @@ def test_words_agree_with_the_speaker():
         assert woman.apply(heard) == for_a_woman, woman.apply(heard)
     for untouched in ("Elle est arrivée, il est content.", "Je me suis dit que c'est fini.",
                       "Je me suis lavé les mains.", "Je suis sur Paris.", "Je suis au bureau.",
-                      "Je suis d'accord avec l'idée.", "Je suis triste."):
+                      "Je suis d'accord avec l'idée.", "Je suis triste.",
+                      "Je suis un bébé.", "Je suis une fusée."):
         assert man.apply(untouched) == woman.apply(untouched) == untouched, untouched
     # While dictating, only what is not typed yet may change.
     assert woman.continue_text('Je suis', ' déçu.') == ' déçue.'

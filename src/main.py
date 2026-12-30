@@ -184,8 +184,9 @@ class MiniVoxApp(QObject):
                 self.cleanup_thread and self.cleanup_thread.isRunning()):
             return
         if self.result_thread and self.result_thread.isRunning():
-            self.clean_when_done = True
-            self.stop_result_thread()
+            if isinstance(self.result_thread, StreamingASRThread):
+                self.clean_when_done = True
+                self.stop_result_thread()
             return
         if self.before_cleanup is not None and self.cursor.can_erase:
             self.replace_on_screen(self.before_cleanup)

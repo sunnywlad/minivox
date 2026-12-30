@@ -153,6 +153,7 @@ def test_settings(qt):
     saved = []
     window.settings_saved.connect(lambda: saved.append(True))
     assert window.save() and saved
+    assert not os.path.exists(os.path.join('src', 'config.yaml.tmp'))
     qt.processEvents()
     ConfigManager.reload_config()
     assert ConfigManager.get_config_value('recording_options', 'activation_key') == 'f10'
