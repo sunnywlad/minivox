@@ -1,9 +1,9 @@
 import os
 import sys
 import threading
-import time
-from audioplayer import AudioPlayer
-from pynput.keyboard import Controller
+
+import sounddevice
+import soundfile
 from PyQt5.QtCore import QObject, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
@@ -25,6 +25,8 @@ from utils import ConfigManager
 
 
 LOGO_PATH = os.path.join('assets', 'logo.png')
+CHIME_PATH = os.path.join('assets', 'chime.wav')
+CHIME_VOLUME = 0.18
 NOTE_SECONDS = 4
 HISTORY_LABEL_CHARS = 60
 
@@ -327,15 +329,10 @@ class MiniVoxApp(QObject):
         """Play a soft chime once transcription and UI cleanup are complete."""
         if not ConfigManager.get_config_value('misc', 'noise_on_completion'):
             return
-        sound_path = os.path.join('assets', 'chime.wav')
-        if not os.path.exists(sound_path):
-            sound_path = os.path.join('assets', 'beep.wav')
-
         def _play():
             try:
-                player = AudioPlayer(sound_path)
-                player.volume = 18
-                player.play(block=True)
+                sound, rate = soundfile.read(CHIME_PATH)
+                sounddevice.play(sound * CHIME_VOLUME, rate, blocking=True)
             except Exception as exc:
                 ConfigManager.console_print(f'Could not play completion sound: {exc}')
 

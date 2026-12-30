@@ -1,0 +1,5 @@
+# The other engines; one is enough. pip install -r requirements-engines.txt
+-r requirements.txt
+faster-whisper==1.0.2   # engine: whisper
+sherpa-onnx==1.13.8     # engine: parakeet
+openai==1.28.0          # use_api: true
