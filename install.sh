@@ -1,16 +1,12 @@
 #!/bin/sh
 # Install MiniVox on Linux (x86-64): a Python environment, the French speech
-# model and an entry in the applications menu. Nothing needs root.
-#
-#   ./install.sh                     about 330 MB on disk
-#   ./install.sh --with-correction   + 740 MB: the models behind the F8 key
+# model, the French grammar checker and an entry in the applications menu.
+# Nothing needs root.
 set -eu
 cd "$(dirname "$0")"
 
 RELEASE=https://github.com/sunnywlad/minivox/releases/download/tinyasr-c2e03f2
 TINYASR=https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models
-LLAMA=https://github.com/ggml-org/llama.cpp/releases/download/b13813/llama-b13813-bin-ubuntu-x64.tar.gz
-TALKSIFY=https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf/resolve/main/talksify-qwen35-0.8b-Q6_K.gguf
 GRAMMALECTE=https://grammalecte.net/zip/Grammalecte-fr-v2.3.0.zip
 
 PYTHON=${PYTHON:-python3}
@@ -51,23 +47,11 @@ fetch "$TINYASR/fr-de.tzf.gz" models/tinyasr-fr/model.tzf \
 fetch "$TINYASR/silero_vad.onnx.gz" models/tinyasr-fr/silero_vad.onnx \
   f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31
 
-if [ "${1:-}" = --with-correction ]; then
-  say 'Correction model'
-  mkdir -p models/cleanup/llama
-  fetch "$TALKSIFY" models/cleanup/talksify.gguf \
-    df21112849d9651b7b8bf9fc9d3c4fdd2e5bdf3b8bc09b1cd2ae312cb0e78d9b
-  if [ ! -d models/cleanup/grammalecte ]; then
-    curl -fL --progress-bar "$GRAMMALECTE" -o "$unpacking/grammalecte"
-    check "$unpacking/grammalecte" aaa4219704857778038ecc1db18f6a907994c0125b8e762dcecc69130280684f ||
-      { echo "Unexpected content: $GRAMMALECTE" >&2; exit 1; }
-    "$PYTHON" -m zipfile -e "$unpacking/grammalecte" models/cleanup/grammalecte
-  fi
-  if [ ! -x models/cleanup/llama/llama-server ]; then
-    curl -fL --progress-bar "$LLAMA" -o "$unpacking/llama"
-    check "$unpacking/llama" 7bd102073c70aeab1e6e41907ce7a1399815dc4d68c764978d57fb8c763cc584 ||
-      { echo "Unexpected content: $LLAMA" >&2; exit 1; }
-    tar -xzf "$unpacking/llama" -C models/cleanup/llama --strip-components=1
-  fi
+if [ ! -d models/grammalecte ]; then
+  say 'Grammar checker'
+  fetch "$GRAMMALECTE" "$unpacking/grammalecte.zip" \
+    aaa4219704857778038ecc1db18f6a907994c0125b8e762dcecc69130280684f
+  "$PYTHON" -m zipfile -e "$unpacking/grammalecte.zip" models/grammalecte
 fi
 
 say 'Applications menu'

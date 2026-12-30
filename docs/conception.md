@@ -168,19 +168,19 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
   toutes à raison.
 - **Dictées récentes** : le menu de l'icône recopie l'une des dix dernières,
   gardées en mémoire vive seulement.
-- **Correction à la demande** (F8) : un petit modèle local relit la dernière
-  dictée, puis MiniVox efface à partir du premier mot changé et retape la suite.
-  Un second appui remet le texte d'origine. Si l'utilisateur a tapé ou cliqué
-  depuis la dictée, rien n'est effacé : le texte corrigé est copié.
-  [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
-  tourne dans [llama.cpp](https://github.com/ggml-org/llama.cpp) le temps d'un
-  texte : 5 à 10 s et 850 Mo, rendus ensuite. Sa consigne, toujours la même,
-  prenait 5 s de plus à lire : l'état qu'elle laisse est gardé sur disque (44 Mo).
-- **Grammaire**, aussi sur F8 : [Grammalecte](https://grammalecte.net) relit après
-  le petit modèle, en une demi-seconde. Une dictée se trompe de lettres plus que
-  de sons : seules les corrections qui se prononcent pareil sont gardées (« les
-  thé » devient « les thés », mais « pull request » ne devient pas « poule »). Sur
-  3 307 mots dictés, 9 corrections, dont une ou deux discutables.
+- **Orthographe** : à la fin d'une dictée en français,
+  [Grammalecte](https://grammalecte.net) la relit en 0,6 s, quelle que soit sa
+  longueur. MiniVox efface à partir du premier mot changé, retape la suite, puis
+  joue le son de fin. Si l'utilisateur a tapé ou cliqué entre-temps, l'écran reste
+  tel quel et le menu de l'icône garde le texte corrigé. Une dictée se trompe de
+  lettres plus que de sons : seules les corrections qui se prononcent pareil sont
+  gardées (« les thé » devient « les thés », mais « pull request » ne devient pas
+  « poule »). Sur 3 307 mots dictés, 9 corrections, dont une ou deux discutables.
+- **Correction par un modèle de langage** : essayée derrière une touche (F8), puis
+  retirée. [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
+  prenait 5 à 10 s et 850 Mo, et trouvait peu à redire à l'usage : le moteur avait
+  déjà juste. `scripts/bench_correction.py` dit si un modèle plus récent ferait
+  mieux.
 - **Accord avec celui qui parle** : « déçu » et « déçue » s'entendent pareil. Une
   règle, et non un modèle, accorde ce qui suit « je suis », « je me sens »... Sur
   sept phrases d'essai, Talksify et LFM2.5 1.2B n'en ont corrigé aucune ; la
@@ -205,7 +205,7 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
 | `local.parakeet_hotwords_score` | force du biais | `2.0` |
 | `local.best_of` | candidats par repli de température (Whisper) | `1` |
 | `post.spoken_commands` / `newline_key` / `snippets_file` | commandes parlées, touche du saut de ligne, textes types | `true` / vide / `snippets.txt` |
-| `post.cleanup_key` / `cleanup_server` / `cleanup_model` | correction à la demande | `f8`, dans `models/cleanup` |
+| `post.grammar_dir` | orthographe corrigée à la fin d'une dictée ; vide = pas de correction | `models/grammalecte` |
 | `recording.save_dictations_dir` | garde son et texte des dictées, pour un banc de mesure ; vide = rien n'est gardé | vide |
 | `recording.max_buffer_seconds` | plafond du buffer glissant | `20` |
 | `recording.min_chunk_seconds` / `buffer_trimming_seconds` | cadence et découpe, réglées pour Parakeet | `2.0` / `10` |

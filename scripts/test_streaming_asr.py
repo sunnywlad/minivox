@@ -1236,11 +1236,10 @@ def test_only_the_user_moves_the_cursor():
     acted = []
     listener = KeyListener.__new__(KeyListener)
     listener.active_backend = object()
-    listener.callbacks = {'on_activate': [], 'on_deactivate': [], 'on_cleanup': [],
+    listener.callbacks = {'on_activate': [], 'on_deactivate': [],
                           'on_user_action': [lambda: acted.append(True)]}
     listener.key_chord = KeyChord({KeyCode.F9})
-    listener.cleanup_chord = KeyChord({KeyCode.F8})
-    for key, counts in ((KeyCode.F9, False), (KeyCode.F8, False), (KeyCode.CTRL_LEFT, False),
+    for key, counts in ((KeyCode.F9, False), (KeyCode.F8, True), (KeyCode.CTRL_LEFT, False),
                         (KeyCode.VOLUME_UP, False), (KeyCode.A, True), (KeyCode.TAB, True),
                         (KeyCode.META_LEFT, True), (KeyCode.MOUSE_LEFT, True),
                         (KeyCode.TOUCHPAD_TAP, True)):

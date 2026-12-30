@@ -5,8 +5,9 @@ right far more often than the letters, so only corrections that sound the same
 are kept. That also rejects what the checker makes of foreign words ("pull
 request" would become "poule").
 
-Grammalecte takes seconds to load and hundreds of MB, so it runs in a process
-of its own, for one text at a time: ``python grammar.py FOLDER < text``.
+Grammalecte runs in a process of its own, for one text at a time, so that its
+70 MB are given back: ``python grammar.py FOLDER < text``. It takes 0.6 s on a
+laptop, nearly all of it to load.
 """
 
 import os
@@ -15,7 +16,7 @@ import subprocess
 import sys
 import unicodedata
 
-TIMEOUT_SECONDS = 30
+TIMEOUT_SECONDS = 5  # the user is waiting: later than that, the text stays as it is
 _CAPITAL_RULE = 'majuscule_après_point'
 _SOUNDS = [(re.compile(pattern), sound) for pattern, sound in (
     (r'ç|c(?=[eéèêiy])', 's'), (r'œ', 'e'), (r'(\w)\1', r'\1'),

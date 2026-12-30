@@ -314,12 +314,10 @@ class KeyListener:
         self.backends = []
         self.active_backend = None
         self.key_chord = None
-        self.cleanup_chord = None
         self.listening = False
         self.callbacks = {
             "on_activate": [],
             "on_deactivate": [],
-            "on_cleanup": [],
             "on_user_action": []  # any key or click that may move the text cursor
         }
         self.load_activation_keys()
@@ -403,10 +401,6 @@ class KeyListener:
         keys = self.parse_key_combination(key_combination)
         self.set_activation_keys(keys)
 
-        cleanup_key = ConfigManager.get_config_value('post_processing', 'cleanup_key')
-        self.cleanup_chord = (KeyChord(self.parse_key_combination(cleanup_key))
-                              if cleanup_key else None)
-
     def parse_key_combination(self, combination_string: str) -> Set[KeyCode | frozenset[KeyCode]]:
         """Parse a string representation of key combination into a set of KeyCodes."""
         keys = set()
@@ -442,11 +436,6 @@ class KeyListener:
         if event_type != InputEvent.KEY_RELEASE and not self._is_harmless(key):
             self._trigger_callbacks("on_user_action")
 
-        if self.cleanup_chord:
-            was_active = self.cleanup_chord.is_active()
-            if self.cleanup_chord.update(key, event_type) and not was_active:
-                self._trigger_callbacks("on_cleanup")
-
         was_active = self.key_chord.is_active()
         is_active = self.key_chord.update(key, event_type)
 
@@ -458,7 +447,7 @@ class KeyListener:
     def _is_harmless(self, key):
         return key in HARMLESS_KEYS or any(
             key in keys if isinstance(keys, frozenset) else key == keys
-            for chord in (self.key_chord, self.cleanup_chord) if chord for keys in chord.keys)
+            for keys in self.key_chord.keys)
 
     def add_callback(self, event: str, callback: Callable):
         """Add a callback function for a specific event."""

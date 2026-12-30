@@ -25,6 +25,11 @@ class DictationHistory:
             self._entries.appendleft(text)
         return bool(text)
 
+    def replace(self, text, corrected):
+        """Keep ``corrected`` instead of ``text``, if it is still there."""
+        if text in self._entries:
+            self._entries[self._entries.index(text)] = corrected
+
     @property
     def entries(self):
         return list(self._entries)

@@ -30,7 +30,7 @@ SIMPLE_OPTIONS = {
     ('recording_options', 'sound_device'), ('model_options', 'common', 'language'),
     ('misc', 'noise_on_completion'), ('misc', 'hide_status_window'),
     ('misc', 'interface_language'), ('post_processing', 'spoken_commands'),
-    ('post_processing', 'cleanup_key'), ('post_processing', 'speaker_gender')}
+    ('post_processing', 'speaker_gender')}
 
 
 def _options(schema, path=()):
@@ -292,8 +292,6 @@ class SettingsWindow(QWidget):
         page.add_card([
             (tr('Spoken commands'), tr('"new line", quotes, brackets (in French)'),
              self._switch('post_processing', 'spoken_commands')),
-            (tr('Key to correct the last dictation'), tr('Press it again to switch back'),
-             self._key('post_processing', 'cleanup_key', optional=True)),
             (tr('Agreement when I speak about myself'),
              tr('French only: "je suis content" or "contente"'),
              self._list([(None, tr('As heard')), ('masculine', tr('Masculine')),
@@ -352,8 +350,8 @@ class SettingsWindow(QWidget):
         getattr(widget, signal).connect(self._refresh_later)
         return widget
 
-    def _key(self, *path, optional=False):
-        button = self._watched(KeyButton(self._current(path), optional), 'changed')
+    def _key(self, *path):
+        button = self._watched(KeyButton(self._current(path)), 'changed')
         self._keys.append(button)
         self._readers[path] = lambda: button.value
         return button

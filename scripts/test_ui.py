@@ -9,7 +9,6 @@ clipboard, nor the keyboard of this computer are touched.
 import os
 import sys
 import tempfile
-import types
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
@@ -20,7 +19,6 @@ from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 import autostart  # noqa: E402
 import main  # noqa: E402
-import text_cleaner  # noqa: E402
 from dictation_history import DictationHistory  # noqa: E402
 from typed_text import CursorGuard, join_typed  # noqa: E402
 from ui import status_window as pill  # noqa: E402
@@ -39,6 +37,9 @@ class _Screen:
     def typewrite(self, text):
         self.fragments.append(text)
 
+    def remaining_typing_seconds(self):
+        return 0
+
     @property
     def text(self):
         return join_typed(self.fragments)
@@ -50,82 +51,88 @@ class _App(main.MiniVoxApp):
     def __init__(self, qt):
         QObject.__init__(self)
         self.app = qt
-        self.result_thread = self.cleanup_thread = None
-        self.settings_window = SettingsWindow()
+        self.result_thread = self.spelling_thread = None
         self.cursor = CursorGuard()
         self.history = DictationHistory()
         self.input_simulator = _Screen()
-        self.clean_when_done = False
-        self.late_correction = None
-        self.on_screen, self.before_cleanup = '', None
-        self.notes = []
+        self.on_screen = ''
+        self.sounds = 0
 
-    def show_note(self, note, seconds=None):
-        self.notes.append(note)
+    def list_recent_dictations(self):
+        pass
+
+    def _play_completion_sound(self):
+        self.sounds += 1
 
     def dictate(self, *fragments):
-        self.on_screen, self.before_cleanup = '', None
+        self.on_screen = ''
         self.result_thread = main.StreamingASRThread(None)
         for fragment in fragments:
             self.on_transcription_complete(fragment)
-        self.history.end()
 
-    def press_correct(self):
-        self.clean_last_dictation()
-        if self.cleanup_thread and self.cleanup_thread.isRunning():
-            self.cleanup_thread.wait()
+    def wait_for_spelling(self):
+        self.spelling_thread.wait()
         self.app.processEvents()
 
 
-def test_correction_in_place(qt):
-    copied = []
-    main.copy_to_clipboard = lambda text, _clipboard: copied.append(text)
-    main.clean = lambda text, *_paths: text.replace('mais mais', 'mais')
+def test_spelling_corrected_at_the_end(qt):
+    real_correct = main.grammar.correct
+    main.grammar.correct = lambda text, _folder: text.replace('les thé', 'les thés')
+    os.makedirs(os.path.join('models', 'grammalecte'))
     ConfigManager.set_config_value('masculine', 'post_processing', 'speaker_gender')
+    ConfigManager.set_config_value('fr', 'model_options', 'common', 'language')
     app = _App(qt)
     app.input_simulator.fragments = ['Avant. ']
-    app.dictate('Je suis', ' déçue. ', '\b\b mais mais content. ')
-    app.press_correct()
-    assert app.input_simulator.text == 'Avant. Je suis déçu mais content. '
-    app.press_correct()
-    assert app.input_simulator.text == 'Avant. Je suis déçue mais mais content. '
-    app.press_correct()
-    assert app.input_simulator.text == 'Avant. Je suis déçu mais content. '
-    assert not copied
+    app.dictate('Je suis', ' déçue. ', '\b\b par les thé. ')
+    app.finish_dictation()
+    assert not app.sounds, 'the sound says the text is final'
+    app.wait_for_spelling()
+    assert app.input_simulator.text == 'Avant. Je suis déçu par les thés. '
+    assert app.history.last == 'Je suis déçu par les thés.' and app.sounds == 1
 
-    # After a click, nothing on screen may change.
+    # After a click, nothing on screen may change; the tray menu has the correction.
+    app.dictate('Tous les thé. ')
+    app.finish_dictation()
     app.cursor.user_acted()
     before = app.input_simulator.text
-    app.press_correct()
+    app.wait_for_spelling()
     assert app.input_simulator.text == before
-    assert copied == ['Je suis déçu mais content.'], copied
+    assert app.history.last == 'Tous les thés.' and app.sounds == 2
 
     # A click while dictating: the start is elsewhere, so nothing is erased.
-    copied.clear()
-    app.dictate('Un mais mais')
+    app.dictate('Un, les thé')
     app.cursor.user_acted()
     app.on_transcription_complete('\b\bdeux ')
     assert app.on_screen == 'deux '
     app.history.end()
 
-    # The next dictation begins before the correction is ready: it is handed
-    # over at the end, and that dictation is left alone.
-    app.remember_dictation = app._play_completion_sound = lambda: None
-    app.input_simulator.remaining_typing_seconds = lambda: 0
-    app.dictate('Trois mais mais quatre')
-    app.clean_last_dictation()
+    # The next dictation has begun: it is left alone.
+    app.dictate('Voici les thé. ')
+    app.finish_dictation()
     app.dictate('La suite')
-    dictating = types.SimpleNamespace(isRunning=lambda: True, wait=lambda: None)
-    app.result_thread = dictating
     before = app.input_simulator.text
-    app.cleanup_thread.wait()
-    app.app.processEvents()
-    assert not copied
-    app.on_streaming_finished()
-    assert copied == ['Trois mais quatre'] and app.input_simulator.text == before, copied
-    app.on_streaming_finished()
-    assert len(copied) == 1
-    main.clean = text_cleaner.clean
+    app.wait_for_spelling()
+    assert app.input_simulator.text == before and app.on_screen == 'La suite'
+    assert app.history.last == 'Voici les thés.'
+    app.history.end()
+
+    # The checker fails, or the language has none: the text stays, the sound comes.
+    def fail(_text, _folder):
+        raise main.grammar.GrammarError('broken')
+    main.grammar.correct = fail
+    sounds, checked = app.sounds, app.spelling_thread
+    app.dictate('Et les thé. ')
+    app.finish_dictation()
+    app.wait_for_spelling()
+    assert app.on_screen == 'Et les thé. ' and app.sounds == sounds + 1
+    assert app.spelling_thread is not checked
+    checked = app.spelling_thread
+    ConfigManager.set_config_value('en', 'model_options', 'common', 'language')
+    app.dictate('Hello. ')
+    app.finish_dictation()
+    assert app.spelling_thread is checked and app.sounds == sounds + 2
+    ConfigManager.set_config_value('fr', 'model_options', 'common', 'language')
+    main.grammar.correct = real_correct
 
 
 def test_pill(_qt):
@@ -205,7 +212,7 @@ def test_french_has_every_text(_qt):
 
 
 def run():
-    checks = [test_correction_in_place, test_pill, test_keys, test_settings,
+    checks = [test_spelling_corrected_at_the_end, test_pill, test_keys, test_settings,
               test_french_has_every_text]
     with tempfile.TemporaryDirectory() as folder:
         os.environ['XDG_CONFIG_HOME'] = os.path.join(folder, 'config')

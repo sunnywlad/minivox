@@ -9,17 +9,10 @@ _FRENCH = {
     'Microphone muted': 'Micro muet',
     'Dictation stopped by an error': 'La dictée s\'est arrêtée sur une erreur',
     'Ready: {key}': 'Prêt : {key}',
-    'Nothing to correct': 'Rien à corriger',
-    'Correcting...': 'Je corrige…',
-    'Corrected': 'Corrigé',
-    'Corrected, ready to paste': 'Corrigé, prêt à coller',
-    'Switched back': 'Version précédente remise',
-    'Not corrected: {reason}': 'Pas corrigé : {reason}',
     # Tray menu
     'Settings': 'Réglages',
     'Add a word...': 'Ajouter un mot…',
     'Copy a recent dictation': 'Copier une dictée récente',
-    'Correct the last dictation': 'Corriger la dernière dictée',
     'Quit': 'Quitter',
     # Add a word
     'Add a word': 'Ajouter un mot',
@@ -54,15 +47,12 @@ _FRENCH = {
     # Settings: writing
     'Spoken commands': 'Commandes parlées',
     '"new line", quotes, brackets (in French)': '« à la ligne », guillemets, parenthèses',
-    'Key to correct the last dictation': 'Touche pour corriger la dernière dictée',
-    'Press it again to switch back': 'Un second appui remet le texte d\'origine',
     'Agreement when I speak about myself': 'Accord quand je parle de moi',
     'French only: "je suis content" or "contente"': '« je suis content » ou « contente »',
     'As heard': 'Comme entendu',
     'Masculine': 'Masculin',
     'Feminine': 'Féminin',
     'Press a key...': 'Appuie sur une touche…',
-    'None': 'Aucune',
     # Settings: words
     'Words to recognise': 'Mots à reconnaître',
     'Names and terms the engine would misspell.': 'Noms et termes que l\'outil écrirait mal.',

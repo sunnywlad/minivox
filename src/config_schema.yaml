@@ -242,22 +242,10 @@ post_processing:
       - null
       - masculine
       - feminine
-  cleanup_key:
-    value: null
-    type: str
-    description: "Key that corrects the last dictation where it was typed, with a small local language model. Pressed again, it brings the first text back. If you typed or clicked since, nothing is erased: the corrected text is copied, ready to paste. Empty = no key; the tray menu does it too once the two paths below are set."
-  cleanup_server:
-    value: null
-    type: str
-    description: "Path to llama.cpp's llama-server program, used to clean a dictation."
-  cleanup_model:
-    value: null
-    type: str
-    description: "Path to the cleanup model (.gguf)."
   grammar_dir:
-    value: models/cleanup/grammalecte
+    value: models/grammalecte
     type: str
-    description: "Folder of Grammalecte, the French grammar checker run after the cleanup model. Skipped when the folder is missing."
+    description: "Folder of Grammalecte, which corrects the spelling at the end of a dictation in French. Empty = no correction."
   snippets_file:
     value: snippets.txt
     type: str

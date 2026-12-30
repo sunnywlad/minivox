@@ -32,18 +32,17 @@ def key_name(key, modifiers):
 class KeyButton(QPushButton):
     changed = pyqtSignal()
 
-    def __init__(self, value, optional=False):
+    def __init__(self, value):
         super().__init__()
         self.value = value
         self.choosing = False
-        self._optional = optional
         self.setMinimumWidth(130)
         self.clicked.connect(self._choose)
         self._refresh()
 
     def _refresh(self):
         self.setText(tr('Press a key...') if self.choosing
-                     else (self.value or tr('None')).upper().replace('+', ' + '))
+                     else self.value.upper().replace('+', ' + '))
 
     def _choose(self):
         self.choosing = True
@@ -71,8 +70,6 @@ class KeyButton(QPushButton):
             return
         if key == Qt.Key_Escape:
             self._finish(self.value)
-        elif self._optional and key in (Qt.Key_Backspace, Qt.Key_Delete):
-            self._finish(None)
         else:
             name = key_name(key, modifiers)
             if name:

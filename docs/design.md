@@ -162,19 +162,19 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
   Replayed over 1,010 real dictations, these rules changed 10, all rightly.
 - **Recent dictations**: the tray menu copies any of the last ten, kept in
   memory only.
-- **Correction on demand** (F8): a small local model reads the last dictation
-  again, then MiniVox erases from the first changed word on and types the rest.
-  Pressed again, the key brings the first text back. If the user typed or
-  clicked since the dictation, nothing is erased: the corrected text is copied.
-  [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
-  runs in [llama.cpp](https://github.com/ggml-org/llama.cpp) for one text at a
-  time: 5 to 10 s and 850 MB, given back afterwards. Its instructions, the same
-  every time, took 5 s more to read: the state they leave is kept on disk (44 MB).
-- **Grammar**, also on F8: [Grammalecte](https://grammalecte.net) reads the text
-  after the small model, in half a second. Dictation gets letters wrong more than
-  sounds, so only corrections that sound the same are kept ("les thé" becomes
-  "les thés", but "pull request" does not become "poule"). Over 3,307 dictated
-  words: 9 corrections, one or two of them debatable.
+- **Spelling**: when a dictation in French ends, [Grammalecte](https://grammalecte.net)
+  reads it in 0.6 s, whatever its length. MiniVox erases from the first changed
+  word on and types the rest, then plays the final sound. If the user typed or
+  clicked in between, the screen is left alone and the tray menu holds the
+  corrected text. Dictation gets letters wrong more than sounds, so only
+  corrections that sound the same are kept ("les thé" becomes "les thés", but
+  "pull request" does not become "poule"). Over 3,307 dictated words: 9
+  corrections, one or two of them debatable.
+- **Correction by a language model**: tried behind a key (F8), then removed.
+  [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf) took
+  5 to 10 s and 850 MB, and in real use found little that the engine had not
+  already got right. `scripts/bench_correction.py` tells whether a newer model
+  would do better.
 - **Agreement with the speaker**: French "déçu" and "déçue" sound the same. A
   rule, not a model, agrees what follows "je suis", "je me sens"... On seven test
   sentences Talksify and LFM2.5 1.2B fixed none; the rule fixed them all, and
@@ -231,7 +231,7 @@ Only the streaming mode is measured. The verdict covers WER only, not speed.
 | `local.parakeet_hotwords_score` | bias strength | `2.0` |
 | `local.best_of` | candidates per temperature fallback (Whisper) | `1` |
 | `post.spoken_commands` / `newline_key` / `snippets_file` | spoken commands, line break key, snippets | `true` / empty / `snippets.txt` |
-| `post.cleanup_key` / `cleanup_server` / `cleanup_model` | correction on demand | `f8`, in `models/cleanup` |
+| `post.grammar_dir` | spelling corrected at the end of a dictation; empty = no correction | `models/grammalecte` |
 | `recording.save_dictations_dir` | keeps the sound and text of dictations, for a benchmark; empty = nothing is kept | empty |
 | `recording.max_buffer_seconds` | rolling buffer ceiling | `20` |
 | `recording.min_chunk_seconds` / `buffer_trimming_seconds` | cadence and trimming, tuned for Parakeet | `2.0` / `10` |

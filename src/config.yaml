@@ -28,10 +28,7 @@ model_options:
   use_api: false
 post_processing:
   add_trailing_space: true
-  cleanup_key: f8
-  cleanup_model: models/cleanup/talksify.gguf
   speaker_gender: null
-  cleanup_server: models/cleanup/llama/llama-server
   input_method: dotool
   newline_key: ctrl+j
   newline_key_elsewhere: shift+enter
