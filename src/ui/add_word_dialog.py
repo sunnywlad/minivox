@@ -1,3 +1,4 @@
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit
 
 from ui.i18n import tr
@@ -9,7 +10,7 @@ class AddWordDialog(QDialog):
     """Teach a word: its spelling and, optionally, what is typed instead."""
 
     def __init__(self, terms_path, corrections_path, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, Qt.Dialog | Qt.WindowStaysOnTopHint)
         self._terms_path = terms_path
         self._corrections_path = corrections_path
         self.setStyleSheet(stylesheet(current_theme()))

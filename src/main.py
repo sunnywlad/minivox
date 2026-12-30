@@ -15,6 +15,7 @@ from result_thread import ResultThread
 from streaming_asr import StreamingASRThread
 from text_cleaner import CleaningError, clean
 from ui.add_word_dialog import AddWordDialog
+from ui.front import open_in_front
 from ui.i18n import set_language, tr
 from ui.settings_window import SettingsWindow
 from ui.status_window import StatusWindow
@@ -123,14 +124,14 @@ class MiniVoxApp(QObject):
         tray_menu = QMenu()
 
         settings_action = QAction(tr('Settings'), self.app)
-        settings_action.triggered.connect(self.settings_window.show)
+        settings_action.triggered.connect(lambda: open_in_front(self.settings_window))
         tray_menu.addAction(settings_action)
 
         self.add_word_dialog = AddWordDialog(
             ConfigManager.get_config_value('model_options', 'local', 'parakeet_hotwords_file'),
             ConfigManager.get_config_value('model_options', 'local', 'corrections_file'))
         add_word_action = QAction(tr('Add a word...'), self.app)
-        add_word_action.triggered.connect(self.add_word_dialog.show)
+        add_word_action.triggered.connect(lambda: open_in_front(self.add_word_dialog))
         tray_menu.addAction(add_word_action)
 
         self.history_menu = tray_menu.addMenu(tr('Copy a recent dictation'))
