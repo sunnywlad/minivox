@@ -8,6 +8,7 @@ from PyQt5.QtCore import QObject, QProcess, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
 
+from agreement import Agreement
 from dictation_history import DictationHistory, copy_to_clipboard
 from key_listener import KeyListener
 from result_thread import ResultThread
@@ -17,7 +18,7 @@ from ui.add_word_dialog import AddWordDialog
 from ui.settings_window import SettingsWindow
 from ui.status_window import StatusWindow
 from transcription import create_local_model
-from typed_text import CursorGuard
+from typed_text import CursorGuard, join_typed, retype, split_erasures
 from input_simulation import InputSimulator
 from utils import ConfigManager
 
@@ -27,18 +28,22 @@ HISTORY_LABEL_CHARS = 60
 
 
 class CleanupThread(QThread):
-    """Runs the cleanup model away from the interface."""
+    """Corrects a text away from the interface."""
 
     done = pyqtSignal(str)
     failed = pyqtSignal(str)
 
-    def __init__(self, text, server_path, model_path):
+    def __init__(self, text, options):
         super().__init__()
-        self._arguments = (text, server_path, model_path)
+        self._text = text
+        self._options = options
 
     def run(self):
         try:
-            self.done.emit(clean(*self._arguments))
+            text = clean(self._text, self._options.get('cleanup_server'),
+                         self._options.get('cleanup_model'))
+            agreement = Agreement.from_config(self._options)
+            self.done.emit(agreement.apply(text) if agreement else text)
         except CleaningError as error:
             self.failed.emit(str(error))
 
@@ -84,6 +89,9 @@ class MiniVoxApp(QObject):
         self.key_listener.add_callback("on_user_action", self.cursor.user_acted)
         self.history = DictationHistory()
         self.cleanup_thread = None
+        self.clean_when_done = False
+        self.on_screen = ''  # the dictated text that surely ends at the cursor
+        self.before_cleanup = None  # what F8 replaced there, to bring it back
 
         model_options = ConfigManager.get_config_section('model_options')
         model_path = model_options.get('local', {}).get('model_path')
@@ -160,24 +168,53 @@ class MiniVoxApp(QObject):
             self.status_window.updateStatus('idle')
 
     def clean_last_dictation(self):
-        """Copy a cleaned version of the last dictation, ready to paste."""
+        """Correct the last dictation where it was typed, or undo that.
+
+        During a dictation, end it first. If the user typed or clicked since,
+        the corrected text is copied instead, ready to paste.
+        """
         if self.cleanup_thread and self.cleanup_thread.isRunning():
+            return
+        if self.result_thread and self.result_thread.isRunning():
+            self.clean_when_done = True
+            self.stop_result_thread()
+            return
+        if self.before_cleanup is not None and self.cursor.can_erase:
+            self.replace_on_screen(self.before_cleanup)
+            self.show_note('Switched back', NOTE_SECONDS)
             return
         if not self.history.last:
             self.show_note('Nothing to clean', NOTE_SECONDS)
             return
-        options = ConfigManager.get_config_section('post_processing')
         self.cleanup_thread = CleanupThread(
-            self.history.last, options.get('cleanup_server'), options.get('cleanup_model'))
+            self.history.last, ConfigManager.get_config_section('post_processing'))
         self.cleanup_thread.done.connect(self.on_cleaned)
         self.cleanup_thread.failed.connect(
             lambda reason: self.show_note(f'Not cleaned: {reason}', NOTE_SECONDS))
-        self.show_note('Cleaning...')
+        self.show_note('Correcting...')
         self.cleanup_thread.start()
 
     def on_cleaned(self, text):
-        copy_to_clipboard(text, self.app.clipboard())
-        self.show_note('Cleaned, ready to paste', NOTE_SECONDS)
+        """Put the corrected text in place, or in the clipboard if that is unsafe."""
+        if self.result_thread and self.result_thread.isRunning():
+            return  # a new dictation has begun
+        original = self.history.last
+        if text == original:
+            self.show_note('Nothing to correct', NOTE_SECONDS)
+        elif self.cursor.can_erase and self.on_screen.strip() == original:
+            trailing = self.on_screen[len(self.on_screen.rstrip()):]
+            self.replace_on_screen(text + trailing)
+            self.show_note('Corrected', NOTE_SECONDS)
+        else:
+            copy_to_clipboard(text, self.app.clipboard())
+            self.show_note('Corrected, ready to paste', NOTE_SECONDS)
+
+    def replace_on_screen(self, text):
+        """Rewrite the dictated text that ends at the cursor."""
+        self.before_cleanup = self.on_screen
+        self.input_simulator.typewrite(retype(self.on_screen, text))
+        self.cursor.text_typed()
+        self.on_screen = text
 
     def cleanup(self):
         if self.result_thread and self.result_thread.isRunning():
@@ -251,6 +288,7 @@ class MiniVoxApp(QObject):
         """
         if self.result_thread and self.result_thread.isRunning():
             return
+        self.on_screen, self.before_cleanup = '', None
 
         recording_mode = ConfigManager.get_config_value('recording_options', 'recording_mode')
         use_streaming = ConfigManager.get_config_value('recording_options', 'use_streaming')
@@ -297,6 +335,10 @@ class MiniVoxApp(QObject):
     def on_streaming_finished(self):
         """Play the completion sound after the status card closes and queued typing finishes."""
         self.remember_dictation()
+        if self.clean_when_done:
+            self.clean_when_done = False
+            self.result_thread.wait()
+            self.clean_last_dictation()
         QApplication.processEvents()
         delay_ms = int(self.input_simulator.remaining_typing_seconds() * 1000)
 
@@ -314,6 +356,10 @@ class MiniVoxApp(QObject):
         """
         When the transcription is complete, type the result and start listening for the activation key again.
         """
+        if self.cursor.moved:  # what was typed may not end at the cursor any more
+            self.on_screen = ''
+            _, result = split_erasures(result)
+        self.on_screen = join_typed([self.on_screen, result])
         self.input_simulator.typewrite(result)
         self.cursor.text_typed()
         self.history.add(result)

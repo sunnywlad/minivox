@@ -234,10 +234,18 @@ post_processing:
     value: shift+enter
     type: str
     description: "dotool on GNOME only. Key pressed by 'à la ligne' when the focused window is not a terminal. Empty = same key as in a terminal."
+  speaker_gender:
+    value: null
+    type: str
+    description: "French only. Makes the words that describe you agree: 'je suis déçu' or 'je suis déçue'. Empty = left as the engine heard them."
+    options:
+      - null
+      - masculine
+      - feminine
   cleanup_key:
     value: null
     type: str
-    description: "Key that cleans the last dictation with a small local language model and copies the result, ready to paste. Empty = no key; the tray menu does it too once the two paths below are set."
+    description: "Key that corrects the last dictation where it was typed, with a small local language model. Pressed again, it brings the first text back. If you typed or clicked since, nothing is erased: the corrected text is copied, ready to paste. Empty = no key; the tray menu does it too once the two paths below are set."
   cleanup_server:
     value: null
     type: str

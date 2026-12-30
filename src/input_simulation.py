@@ -119,7 +119,9 @@ class InputSimulator:
         assert self.dotool_process and self.dotool_process.stdin
         delay = float(interval or 0.0)
         self.dotool_process.stdin.write(f"typedelay {delay * 1000}\n")
-        self.dotool_process.stdin.write("key backspace\n" * erased)
+        if erased:  # by default dotool holds each key for 8 ms
+            self.dotool_process.stdin.write("keyhold 2\n" + "key backspace\n" * erased
+                                            + "keyhold 8\n")
         # A line break is a key of its own: dotool reads one command per line.
         lines = text.split('\n')
         newline_key = self._newline_key() if len(lines) > 1 else None

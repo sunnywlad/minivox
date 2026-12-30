@@ -1,4 +1,4 @@
-"""Clean a dictation with a small local language model, on demand.
+"""Correct a dictation with a small local language model, on demand.
 
 The model (Talksify 0.8B, Apache-2.0) runs in llama.cpp's ``llama-server``,
 started for one text and stopped right after: its 850 MB are never held while
@@ -69,7 +69,10 @@ def keeps_the_content(original, cleaned):
 
 
 def clean(text, server_path, model_path, threads=4):
-    """The cleaned text; raises CleaningError rather than return a bad one."""
+    """The cleaned text; raises CleaningError rather than return a bad one.
+
+    Lines are cleaned one by one: the model would join them.
+    """
     for path in (server_path, model_path):
         if not path or not os.path.isfile(path):
             raise CleaningError(f'{path or "cleanup model"} not found')
@@ -84,7 +87,8 @@ def clean(text, server_path, model_path, threads=4):
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         _wait_until_ready(server, url)
-        cleaned = _ask(url, prompt, text)
+        cleaned = '\n'.join(_ask(url, prompt, line) if line.strip() else line
+                            for line in text.split('\n'))
     except (OSError, ValueError, KeyError) as error:
         raise CleaningError(str(error)) from error
     finally:

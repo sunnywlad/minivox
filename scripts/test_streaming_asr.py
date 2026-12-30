@@ -1157,6 +1157,33 @@ def test_a_pause_closes_the_sentence(config_manager, streaming_asr):
     print('  ok  a pause types the mark, the next words may take it back')
 
 
+def test_words_agree_with_the_speaker():
+    from agreement import FEMININE, MASCULINE, Agreement
+    path = os.path.join(REPO_ROOT, 'assets', 'agreements_fr.txt')
+    man, woman = (Agreement.from_file(gender, path) for gender in (MASCULINE, FEMININE))
+    for heard, for_a_man, for_a_woman in (
+            ("Je suis un peu déçue, mais je suis content d'être allée au bout.",
+             "Je suis un peu déçu, mais je suis content d'être allé au bout.",
+             "Je suis un peu déçue, mais je suis contente d'être allée au bout."),
+            ("Je m'en suis aperçu, fatiguée et perdu.",
+             "Je m'en suis aperçu, fatigué et perdu.",
+             "Je m'en suis aperçue, fatiguée et perdue."),
+            ("Mon frère est parti et je suis resté seule.",
+             "Mon frère est parti et je suis resté seul.",
+             "Mon frère est parti et je suis restée seule."),
+            ("Je voudrais être sûr.", "Je voudrais être sûr.", "Je voudrais être sûre.")):
+        assert man.apply(heard) == for_a_man, man.apply(heard)
+        assert woman.apply(heard) == for_a_woman, woman.apply(heard)
+    for untouched in ("Elle est arrivée, il est content.", "Je me suis dit que c'est fini.",
+                      "Je me suis lavé les mains.", "Je suis sur Paris.", "Je suis au bureau.",
+                      "Je suis d'accord avec l'idée.", "Je suis triste."):
+        assert man.apply(untouched) == woman.apply(untouched) == untouched, untouched
+    # While dictating, only what is not typed yet may change.
+    assert woman.continue_text('Je suis', ' déçu.') == ' déçue.'
+    assert woman.continue_text('Je suis déçu', ' de toi') == ' de toi'
+    print('  ok  the words about the speaker agree, the others are left alone')
+
+
 def test_only_the_user_moves_the_cursor():
     from key_listener import InputEvent, KeyChord, KeyCode, KeyListener
     acted = []
@@ -1223,7 +1250,8 @@ def test_a_line_break_is_a_key(config_manager):
     simulator.dotool_process.stdin.truncate(0)
     simulator.typewrite('\b\b et')
     commands = simulator.dotool_process.stdin.getvalue().strip('\0').splitlines()[1:]
-    assert commands == ['key backspace', 'key backspace', 'type  et'], commands
+    assert commands == ['keyhold 2', 'key backspace', 'key backspace', 'keyhold 8',
+                        'type  et'], commands
     print('  ok  a line break presses the chosen key, an erasure presses backspace')
 
 
@@ -1414,6 +1442,7 @@ def main():
         ('dictation history', test_dictation_history),
         ('a pause closes the sentence',
          lambda: test_a_pause_closes_the_sentence(config_manager, streaming_asr)),
+        ('words agree with the speaker', test_words_agree_with_the_speaker),
         ('only the user moves the cursor', test_only_the_user_moves_the_cursor),
         ('a tap is a short still touch', test_a_tap_is_a_short_still_touch),
         ('the keyboard is listened to once', test_the_keyboard_is_listened_to_once),

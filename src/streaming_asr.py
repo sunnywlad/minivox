@@ -37,6 +37,7 @@ import sounddevice as sd
 import webrtcvad
 from PyQt5.QtCore import QThread, QMutex, pyqtSignal
 
+from agreement import Agreement
 from dictation_recorder import DictationRecorder
 from parakeet_asr import ParakeetASR, is_parakeet
 from spoken_text import SpokenText
@@ -67,6 +68,9 @@ KEY_CLICK_SKIP_SECONDS = 0.15
 # mark at the very edge of the sound, where it only means that the sound stopped;
 # the user stopping the dictation there does mean the end of a sentence.
 FINAL_SILENCE = np.zeros(int(0.4 * SAMPLE_RATE), dtype=np.int16)
+
+# How far back "je suis" may be from the word it governs.
+RECENT_CHARS = 80
 
 # When no new audio has arrived for this long, run one more process_iter on the
 # unchanged buffer. Two decodes of identical audio agree, so this is what
@@ -304,6 +308,8 @@ class StreamingASRThread(QThread):
         self._producer = None
         self._spoken = SpokenText({})  # set by run() from the settings
         self._recorder = None  # set by run() when dictations are kept on disk
+        self._agreement = None  # set by run() when the speaker's gender is known
+        self._recent = ''  # the end of what was dictated, for the agreement to read
         self._cursor = cursor or CursorGuard()
         self._paused = False  # the speaker paused since the last typed words
         self._closing = ''    # what that pause typed after them
@@ -399,6 +405,8 @@ class StreamingASRThread(QThread):
                 f'buffer trimming at {trimming_seconds}s).')
 
             self._spoken = SpokenText.from_config(
+                ConfigManager.get_config_section('post_processing'))
+            self._agreement = Agreement.from_config(
                 ConfigManager.get_config_section('post_processing'))
             self._recorder = DictationRecorder.from_config(recording_options, SAMPLE_RATE)
             self._producer = threading.Thread(target=self._produce,
@@ -797,6 +805,9 @@ class StreamingASRThread(QThread):
             text += self._spoken.release()
         post_processing = ConfigManager.get_config_section('post_processing')
 
+        if self._agreement:
+            text = self._agreement.continue_text(self._recent, text)
+        self._recent = (self._recent + text)[-RECENT_CHARS:]
         if text and post_processing.get('remove_capitalization'):
             text = text.lower()
         if text and not self._emitted_any:
