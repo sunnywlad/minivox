@@ -19,7 +19,7 @@ trap 'rm -rf "$unpacking"' EXIT
 say() { printf '\n%s\n' "$1"; }
 
 # check FILE SHA256
-check() { echo "$2  $1" | sha256sum --check --status 2>/dev/null; }
+check() { echo "$2  $1" | sha256sum --check --status > /dev/null 2>&1; }
 
 # fetch URL FILE SHA256: download, unpack a .gz, and keep the file only if it is
 # the expected one. A file already right is left alone.
@@ -35,7 +35,11 @@ fetch() {
 
 say 'Python environment'
 [ -x venv/bin/python ] || "$PYTHON" -m venv venv
-venv/bin/python -m pip install --quiet --disable-pip-version-check -r requirements.txt
+venv/bin/python -m pip install --quiet --disable-pip-version-check -r requirements.txt || {
+  echo 'One package is built on the spot and needs a compiler. On Debian or Ubuntu:' >&2
+  echo '  sudo apt install gcc python3-dev python3-venv    then run this again.' >&2
+  exit 1
+}
 
 say 'Speech model'
 mkdir -p models/tinyasr-fr
@@ -78,6 +82,9 @@ missing=''
 command -v dotool > /dev/null ||
   missing="$missing
   - dotool, which types the text: https://git.sr.ht/~geb/dotool"
+venv/bin/python -c 'import sounddevice' 2> /dev/null ||
+  missing="$missing
+  - PortAudio, which reads the microphone: sudo apt install libportaudio2"
 id -nG | grep -qw input ||
   missing="$missing
   - the right to hear the dictation key: sudo usermod -aG input $(id -un), then log in again"
