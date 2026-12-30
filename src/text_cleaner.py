@@ -6,6 +6,7 @@ nobody uses them. It only punctuates and drops false starts; it does not
 rephrase.
 """
 
+import contextlib
 import json
 import os
 import socket
@@ -68,11 +69,9 @@ def keeps_the_content(original, cleaned):
     return len(cleaned.split()) >= MIN_KEPT_WORDS * len(original.split())
 
 
-def clean(text, server_path, model_path, threads=4):
-    """The cleaned text; raises CleaningError rather than return a bad one.
-
-    Lines are cleaned one by one: the model would join them.
-    """
+@contextlib.contextmanager
+def running_model(server_path, model_path, threads=4):
+    """Run the model for the time of a ``with`` block; gives ``ask(text)``."""
     for path in (server_path, model_path):
         if not path or not os.path.isfile(path):
             raise CleaningError(f'{path or "cleanup model"} not found')
@@ -87,8 +86,7 @@ def clean(text, server_path, model_path, threads=4):
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         _wait_until_ready(server, url)
-        cleaned = '\n'.join(_ask(url, prompt, line) if line.strip() else line
-                            for line in text.split('\n'))
+        yield lambda text: _ask(url, prompt, text)
     except (OSError, ValueError, KeyError) as error:
         raise CleaningError(str(error)) from error
     finally:
@@ -98,6 +96,15 @@ def clean(text, server_path, model_path, threads=4):
         except subprocess.TimeoutExpired:
             server.kill()
             server.wait()
+
+
+def clean(text, server_path, model_path, threads=4):
+    """The cleaned text; raises CleaningError rather than return a bad one.
+
+    Lines are cleaned one by one: the model would join them.
+    """
+    with running_model(server_path, model_path, threads) as ask:
+        cleaned = '\n'.join(ask(line) if line.strip() else line for line in text.split('\n'))
     if not keeps_the_content(text, cleaned):
         raise CleaningError('the model dropped too much; the text was left as it is')
     return cleaned
