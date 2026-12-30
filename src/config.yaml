@@ -20,7 +20,7 @@ model_options:
     best_of: 1
     compute_type: int8
     condition_on_previous_text: true
-    cpu_threads: 2
+    cpu_threads: 4
     device: cpu
     model: small
     model_path: null
@@ -47,7 +47,7 @@ recording_options:
   input_backend: evdev
   max_buffer_seconds: 12
   max_segment_duration: 30
-  min_chunk_seconds: 1.0
+  min_chunk_seconds: 0.6
   min_duration: 100
   recording_mode: continuous
   sample_rate: 16000
