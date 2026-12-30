@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Éditeur de tintement — WhisperWriter</title>
+  <title>Éditeur de tintement — MiniVox</title>
   <style>
     :root {
       --bg: #111318;
@@ -119,7 +119,7 @@
 </head>
 <body>
   <main class="card">
-    <h1>Tintement WhisperWriter</h1>
+    <h1>Tintement MiniVox</h1>
     <p class="sub">Espace pour écouter. Le fichier exporté remplace directement <code>assets/chime.wav</code>.</p>
 
     <canvas id="wave" width="472" height="76"></canvas>
@@ -171,14 +171,14 @@
     </div>
 
     <p class="hint">
-      L'écoute simule le volume de WhisperWriter (<code>18 %</code>). Une fois satisfait, place le fichier téléchargé dans
-      <code>assets/chime.wav</code> : pas besoin de relancer WhisperWriter.
+      L'écoute simule le volume de MiniVox (<code>18 %</code>). Une fois satisfait, place le fichier téléchargé dans
+      <code>assets/chime.wav</code> : pas besoin de relancer MiniVox.
     </p>
   </main>
 
   <script>
     const SAMPLE_RATE = 44100;
-    const WHISPER_WRITER_VOLUME = 0.18;
+    const CHIME_VOLUME = 0.18;
     const DEFAULTS = {
       freq: 3520,
       decay: 173,
@@ -305,7 +305,7 @@
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
       const gain = audioCtx.createGain();
-      gain.gain.value = WHISPER_WRITER_VOLUME;
+      gain.gain.value = CHIME_VOLUME;
       src.connect(gain);
       gain.connect(audioCtx.destination);
       src.start();

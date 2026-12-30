@@ -60,7 +60,7 @@ model_options:
     parakeet_model_dir:
       value: models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
       type: str
-      description: "Parakeet only. Folder holding encoder/decoder/joiner .int8.onnx and tokens.txt, relative to the WhisperWriter folder."
+      description: "Parakeet only. Folder holding encoder/decoder/joiner .int8.onnx and tokens.txt, relative to the MiniVox folder."
     parakeet_hotwords_file:
       value: hotwords.txt
       type: str

@@ -4,7 +4,7 @@ Standalone scripts for diagnosing the microphone, kept outside the app.
 
 ## mic_probe.py
 
-Opens its own `sounddevice` stream beside WhisperWriter and logs what the
+Opens its own `sounddevice` stream beside MiniVox and logs what the
 microphone really delivers, to tell a stalled stream from a dead signal.
 
     venv/bin/python debug-tools/mic_probe.py [DEVICE]

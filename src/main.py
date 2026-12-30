@@ -14,7 +14,6 @@ from result_thread import ResultThread
 from streaming_asr import StreamingASRThread
 from text_cleaner import CleaningError, clean
 from ui.add_word_dialog import AddWordDialog
-from ui.main_window import MainWindow
 from ui.settings_window import SettingsWindow
 from ui.status_window import StatusWindow
 from transcription import create_local_model
@@ -43,7 +42,7 @@ class CleanupThread(QThread):
             self.failed.emit(str(error))
 
 
-class WhisperWriterApp(QObject):
+class MiniVoxApp(QObject):
     # Keys are heard on another thread; the signal brings the request here.
     cleanupRequested = pyqtSignal()
 
@@ -53,6 +52,8 @@ class WhisperWriterApp(QObject):
         """
         super().__init__()
         self.app = QApplication(sys.argv)
+        # It lives in the tray: closing a window must not end it.
+        self.app.setQuitOnLastWindowClosed(False)
         self.app.setWindowIcon(QIcon(os.path.join('assets', 'ww-logo.png')))
 
         ConfigManager.initialize()
@@ -87,16 +88,13 @@ class WhisperWriterApp(QObject):
 
         self.result_thread = None
 
-        self.main_window = MainWindow()
-        self.main_window.openSettings.connect(self.settings_window.show)
-        self.main_window.startListening.connect(self.key_listener.start)
-        self.main_window.closeApp.connect(self.exit_app)
-
         if not ConfigManager.get_config_value('misc', 'hide_status_window'):
             self.status_window = StatusWindow()
 
         self.create_tray_icon()
-        self.main_window.show()
+        self.key_listener.start()
+        activation_key = ConfigManager.get_config_value('recording_options', 'activation_key')
+        self.show_note(f'Ready: {activation_key.upper()}', NOTE_SECONDS)
 
     def create_tray_icon(self):
         """
@@ -105,10 +103,6 @@ class WhisperWriterApp(QObject):
         self.tray_icon = QSystemTrayIcon(QIcon(os.path.join('assets', 'ww-logo.png')), self.app)
 
         tray_menu = QMenu()
-
-        show_action = QAction('WhisperWriter Main Menu', self.app)
-        show_action.triggered.connect(self.main_window.show)
-        tray_menu.addAction(show_action)
 
         settings_action = QAction('Open Settings', self.app)
         settings_action.triggered.connect(self.settings_window.show)
@@ -340,5 +334,5 @@ class WhisperWriterApp(QObject):
 
 
 if __name__ == '__main__':
-    app = WhisperWriterApp()
+    app = MiniVoxApp()
     app.run()

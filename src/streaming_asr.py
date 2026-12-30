@@ -189,7 +189,7 @@ class InjectedFasterWhisperASR(FasterWhisperASR):
     """whisper_streaming's faster-whisper backend, with our model injected.
 
     Upstream ``FasterWhisperASR.load_model`` builds its own ``WhisperModel`` and
-    hard-codes ``device="cuda", compute_type="float16"``. WhisperWriter already
+    hard-codes ``device="cuda", compute_type="float16"``. MiniVox already
     holds one CPU int8 model, and 8 GB of RAM has no room for a second, so
     ``load_model`` is overridden to hand back the instance we were given. That
     is the whole point of this subclass; keeping it here rather than editing the

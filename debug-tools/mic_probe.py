@@ -1,7 +1,7 @@
 """Independent microphone probe, run beside the app on the same device as config.yaml.
 
 Logs two kinds of failure, so a journal line can be compared with the
-`Audio stall` and `Decoded ... level` lines of WhisperWriter:
+`Audio stall` and `Decoded ... level` lines of MiniVox:
 
 - STALL: no callback for longer than GAP_SECONDS (the stream stopped).
 - DEAD SIGNAL: frames keep arriving but carry no voice, either a constant DC

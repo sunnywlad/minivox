@@ -1113,6 +1113,20 @@ def test_dictation_history():
     print('  ok  the last dictations are kept, newest first')
 
 
+def test_the_keyboard_is_listened_to_once():
+    from key_listener import KeyListener
+    calls = []
+    listener = KeyListener.__new__(KeyListener)
+    listener.listening = False
+    listener.active_backend = types.SimpleNamespace(
+        start=lambda: calls.append('start'), stop=lambda: calls.append('stop'))
+    listener.start()
+    listener.start()
+    listener.stop()
+    listener.start()
+    assert calls == ['start', 'stop', 'start'], calls
+
+
 def test_a_line_break_is_a_key(config_manager):
     """dotool reads one command per line: a raw break would be a command."""
     import io
@@ -1317,6 +1331,7 @@ def main():
         ('vocabulary', test_vocabulary),
         ('spoken commands', test_spoken_commands),
         ('dictation history', test_dictation_history),
+        ('the keyboard is listened to once', test_the_keyboard_is_listened_to_once),
         ('a line break is a key', lambda: test_a_line_break_is_a_key(config_manager)),
         ('nothing is skipped when the microphone wakes up late',
          lambda: test_nothing_is_skipped_when_the_microphone_wakes_up_late(

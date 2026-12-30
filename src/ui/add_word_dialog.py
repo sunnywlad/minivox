@@ -10,7 +10,7 @@ class AddWordDialog(QDialog):
         super().__init__(parent)
         self._terms_path = terms_path
         self._corrections_path = corrections_path
-        self.setWindowTitle('WhisperWriter: add a word')
+        self.setWindowTitle('MiniVox: add a word')
 
         self.word = QLineEdit()
         self.word.setPlaceholderText('Alyra')

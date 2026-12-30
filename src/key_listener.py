@@ -282,6 +282,7 @@ class KeyListener:
         self.active_backend = None
         self.key_chord = None
         self.cleanup_chord = None
+        self.listening = False
         self.callbacks = {
             "on_activate": [],
             "on_deactivate": [],
@@ -342,14 +343,18 @@ class KeyListener:
         self.select_backend_from_config()
 
     def start(self):
-        """Start the active backend."""
+        """Start the active backend, once: a second one would hear every key twice."""
+        if self.listening:
+            return
         if self.active_backend:
             self.active_backend.start()
+            self.listening = True
         else:
             raise RuntimeError("No active backend selected")
 
     def stop(self):
         """Stop the active backend."""
+        self.listening = False
         if self.active_backend:
             self.active_backend.stop()
 
@@ -453,7 +458,7 @@ class EvdevBackend(InputBackend):
         self.key_map = self._create_key_map()
 
         # Initialize input devices. dotool's virtual keyboard is skipped: every
-        # character WhisperWriter types would otherwise loop back through here.
+        # character MiniVox types would otherwise loop back through here.
         self.devices = []
         for path in evdev.list_devices():
             device = evdev.InputDevice(path)
@@ -462,19 +467,7 @@ class EvdevBackend(InputBackend):
                 continue
             self.devices.append(device)
         self.stop_event = threading.Event()
-        self._setup_signal_handler()
         self._start_listening()
-
-    def _setup_signal_handler(self):
-        """Set up signal handlers for graceful shutdown."""
-        import signal
-
-        def signal_handler(signum, frame):
-            print("Received termination signal. Stopping evdev backend...")
-            self.stop()
-
-        signal.signal(signal.SIGTERM, signal_handler)
-        signal.signal(signal.SIGINT, signal_handler)
 
     def stop(self):
         """Stop the evdev backend and clean up resources."""

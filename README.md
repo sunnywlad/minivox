@@ -1,26 +1,17 @@
-# <img src="./assets/ww-logo.png" alt="WhisperWriter icon" width="25" height="25"> WhisperWriter
+# MiniVox
 
-![version](https://img.shields.io/badge/version-1.0.1-blue)
+Dictée vocale locale, en continu, pensée pour les petits ordinateurs sans carte
+graphique. Le texte s'écrit au fil de la parole, rien ne quitte la machine.
 
-<p align="center">
-    <img src="./assets/ww-demo-image-02.gif" alt="WhisperWriter demo gif" width="340" height="136">
-</p>
+Local streaming voice dictation for small computers without a GPU. Text appears
+as you speak, and nothing leaves the machine.
 
-**Update (2024-05-28):** I've just merged in a major rewrite of WhisperWriter! We've migrated from using `tkinter` to using `PyQt5` for the UI, added a new settings window for configuration, a new continuous recording mode, support for a local API, and more! Please be patient as I work out any bugs that may have been introduced in the process. If you encounter any problems, please [open a new issue](https://github.com/savbell/whisper-writer/issues)!
+Lancez MiniVox, appuyez sur votre raccourci, parlez. / Launch MiniVox, press your
+shortcut, speak. The tray icon holds the settings, your words and the exit.
 
-WhisperWriter is a small speech-to-text app that uses [OpenAI's Whisper model](https://openai.com/research/whisper) to auto-transcribe recordings from a user's microphone to the active window.
-
-Once started, the script runs in the background and waits for a keyboard shortcut to be pressed (`ctrl+shift+space` by default). When the shortcut is pressed, the app starts recording from your microphone. There are four recording modes to choose from:
-- `continuous` (default): Recording will stop after a long enough pause in your speech. The app will transcribe the text and then start recording again. To stop listening, press the keyboard shortcut again.
-- `voice_activity_detection`: Recording will stop after a long enough pause in your speech. Recording will not start until the keyboard shortcut is pressed again.
-- `press_to_toggle` Recording will stop when the keyboard shortcut is pressed again. Recording will not start until the keyboard shortcut is pressed again.
-- `hold_to_record` Recording will continue until the keyboard shortcut is released. Recording will not start until the keyboard shortcut is held down again.
-
-You can change the keyboard shortcut (`activation_key`) and recording mode in the [Configuration Options](#configuration-options). While recording and transcribing, a small status window is displayed that shows the current stage of the process (but this can be turned off). Once the transcription is complete, the transcribed text will be automatically written to the active window.
-
-The transcription can either be done locally through the [faster-whisper Python package](https://github.com/SYSTRAN/faster-whisper/) or through a request to [OpenAI's API](https://platform.openai.com/docs/guides/speech-to-text). By default, the app will use a local model, but you can change this in the [Configuration Options](#configuration-options). If you choose to use the API, you will need to either provide your OpenAI API key or change the base URL endpoint.
-
-**Fun fact:** Almost the entirety of the initial release of the project was pair-programmed with [ChatGPT-4](https://openai.com/product/gpt-4) and [GitHub Copilot](https://github.com/features/copilot) using VS Code. Practically every line, including most of this README, was written by AI. After the initial prototype was finished, WhisperWriter was used to write a lot of the prompts as well!
+MiniVox is a fork of [WhisperWriter](https://github.com/savbell/whisper-writer) by
+savbell, under the same licence (GPL v3). The sections after "This fork" describe
+the original application and still apply unless stated otherwise.
 
 ## This fork: French streaming dictation on a CPU laptop
 
@@ -490,8 +481,8 @@ To set up and run the project, follow these steps:
 #### 1. Clone the repository:
 
 ```
-git clone https://github.com/savbell/whisper-writer
-cd whisper-writer
+git clone https://github.com/sunnywlad/whisper-writer-fr-streaming minivox
+cd minivox
 ```
 
 #### 2. Create a virtual environment and activate it:
@@ -518,12 +509,12 @@ pip install -r requirements.txt
 python run.py
 ```
 
-#### 5. Configure and start WhisperWriter:
-On first run, a Settings window should appear. Once configured and saved, another window will open. Press "Start" to activate the keyboard listener. Press the activation key (`ctrl+shift+space` by default) to start recording and transcribing to the active window.
+#### 5. Configure and start MiniVox:
+On first run, a Settings window should appear. Once configured and saved, MiniVox listens for its shortcut, with nothing else to click. Press the activation key (`ctrl+shift+space` by default) to start recording and transcribing to the active window.
 
 ### Configuration Options
 
-WhisperWriter uses a configuration file to customize its behaviour. To set up the configuration, open the Settings window:
+MiniVox uses a configuration file to customize its behaviour. To set up the configuration, open the Settings window:
 
 <p align="center">
     <img src="./assets/ww-settings-demo.gif" alt="WhisperWriter Settings window demo gif" width="350" height="350">
