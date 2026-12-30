@@ -156,7 +156,9 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
   `newline_key: ctrl+j`, aussi « à la ligne » et « nouveau paragraphe » : Ctrl+J
   dans un terminal, où Maj+Entrée peut envoyer le message, et Maj+Entrée
   (`newline_key_elsewhere`) ailleurs. La fenêtre active est reconnue par
-  l'accessibilité de GNOME ; le presse-papiers n'est jamais touché.
+  l'accessibilité de GNOME ; celle qu'elle ne voit pas, comme Firefox, n'est
+  prise pour un terminal que si un terminal de ce genre est ouvert. Le
+  presse-papiers n'est jamais touché.
 - **Textes types** : une ligne `phrase dite = texte tapé` par texte dans
   `snippets.txt` (ignoré par git), relu à chaque dictée.
 - **Mots doublés** : « dans une une page » perd son doublon (petits mots

@@ -1,4 +1,4 @@
-"""Name the application whose window has the focus, through GNOME accessibility.
+"""Tell whether the user is typing in a terminal, through GNOME accessibility.
 
 Wayland hides the focused window from other programs; the accessibility bus does
 tell. Run as a script: the bindings (python3-gi, gir1.2-atspi-2.0) belong to the
@@ -7,30 +7,62 @@ system's Python, not to this application's environment.
 
 import subprocess
 import sys
+from pathlib import Path
 
 SYSTEM_PYTHON = '/usr/bin/python3'
 TIMEOUT_SECONDS = 1.5
 
-TERMINALS = frozenset((
-    'ptyxis', 'gnome-terminal-server', 'gnome-terminal', 'kgx', 'konsole', 'kitty',
-    'alacritty', 'ghostty', 'foot', 'wezterm', 'tilix', 'terminator', 'xterm'))
+# Terminals that draw their own window: the accessibility bus never lists them.
+# Names as the kernel gives them, 15 characters at most.
+_SILENT_TERMINALS = frozenset((
+    'kitty', 'alacritty', 'foot', 'footclient', 'wezterm-gui', 'konsole', 'xterm'))
+TERMINALS = _SILENT_TERMINALS | {
+    'ptyxis', 'gnome-terminal-server', 'gnome-terminal', 'kgx', 'ghostty', 'wezterm',
+    'tilix', 'terminator'}
+
+
+def typing_in_a_terminal():
+    """True in a terminal, and whenever it cannot be ruled out."""
+    app = focused_app()
+    if app is None or app in TERMINALS:
+        return True
+    # Nobody claims the focus: an application the bus does not list, such as
+    # Firefox, or one of the silent terminals if one is running.
+    return not app and not _SILENT_TERMINALS.isdisjoint(_running_programs())
 
 
 def focused_app():
-    """The focused application's name in lower case, '' when unknown."""
+    """The focused application's name in lower case; '' when none claims the
+    focus, None when the question could not be answered."""
     try:
         answer = subprocess.run([SYSTEM_PYTHON, '-I', __file__], capture_output=True,
                                 text=True, timeout=TIMEOUT_SECONDS, check=True)
     except (OSError, subprocess.SubprocessError):
-        return ''
+        return None
     return answer.stdout.strip().lower()
 
 
+def _running_programs():
+    names = set()
+    for comm in Path('/proc').glob('[0-9]*/comm'):
+        try:
+            names.add(comm.read_text().strip().lower())
+        except OSError:
+            continue  # it has just ended
+    return names
+
+
 def _ask_accessibility_bus():
+    """The focused application's name, '' when none claims the focus.
+
+    Raises when an application did not answer and no other has the focus: it may
+    be the one.
+    """
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, GLib
     desktop = Atspi.get_desktop(0)
+    unanswered = None
     for app_index in range(desktop.get_child_count()):
         try:
             app = desktop.get_child_at_index(app_index)
@@ -38,8 +70,10 @@ def _ask_accessibility_bus():
                 window = app.get_child_at_index(index)
                 if window and window.get_state_set().contains(Atspi.StateType.ACTIVE):
                     return app.get_name()
-        except GLib.Error:
-            continue  # an application that does not answer
+        except GLib.Error as error:
+            unanswered = error
+    if unanswered:
+        raise unanswered
     return ''
 
 

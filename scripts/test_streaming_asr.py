@@ -1265,14 +1265,19 @@ def test_the_keyboard_is_listened_to_once():
 def test_a_line_break_is_a_key(config_manager):
     """dotool reads one command per line: a raw break would be a command."""
     import io
-    import input_simulation
+    import focused_app
     from input_simulation import InputSimulator
     config_manager.set_config_value('ctrl+j', 'post_processing', 'newline_key')
     config_manager.set_config_value('shift+enter', 'post_processing', 'newline_key_elsewhere')
-    for app, key in (('ptyxis', 'ctrl+j'), ('', 'ctrl+j'), ('google chrome', 'shift+enter')):
-        input_simulation.focused_app = lambda app=app: app
-        assert InputSimulator._newline_key() == key, (app, key)
-    input_simulation.focused_app = lambda: 'ptyxis'
+    # None: no answer. '': nobody claims the focus, as when Firefox has it.
+    for app, running, key in (('ptyxis', set(), 'ctrl+j'), (None, set(), 'ctrl+j'),
+                              ('google chrome', {'kitty'}, 'shift+enter'),
+                              ('', {'firefox', 'ptyxis'}, 'shift+enter'),
+                              ('', {'firefox', 'kitty'}, 'ctrl+j')):
+        focused_app.focused_app = lambda app=app: app
+        focused_app._running_programs = lambda running=running: running
+        assert InputSimulator._newline_key() == key, (app, running, key)
+    focused_app.focused_app = lambda: 'ptyxis'
     simulator = InputSimulator.__new__(InputSimulator)
     simulator.input_method, simulator._dotool_done_at = 'dotool', 0.0
     simulator.dotool_process = types.SimpleNamespace(stdin=io.StringIO())

@@ -4,7 +4,7 @@ import signal
 import time
 from pynput.keyboard import Controller as PynputController, Key as PynputKey
 
-from focused_app import TERMINALS, focused_app
+from focused_app import typing_in_a_terminal
 from typed_text import split_erasures
 from utils import ConfigManager
 
@@ -148,13 +148,12 @@ class InputSimulator:
         """The key that breaks a line, without sending, where the user is typing.
 
         Shift+Enter does so in most applications, but many terminals read it as
-        Enter, and Ctrl+J is a browser shortcut. An unknown application gets the
-        terminal's key: at worst it does nothing useful, it never sends.
+        Enter, and Ctrl+J is a browser shortcut. When in doubt, the terminal's
+        key: at worst it does nothing useful, it never sends.
         """
         options = ConfigManager.get_config_section('post_processing')
         terminal_key = options.get('newline_key') or 'enter'
-        app = focused_app()
-        if not app or app in TERMINALS:
+        if typing_in_a_terminal():
             return terminal_key
         return options.get('newline_key_elsewhere') or terminal_key
 

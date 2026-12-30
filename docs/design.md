@@ -151,7 +151,9 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
   `newline_key: ctrl+j`, also "à la ligne" and "nouveau paragraphe": Ctrl+J in a
   terminal, where Shift+Enter may send the message, and Shift+Enter
   (`newline_key_elsewhere`) in other windows. The focused window is told by
-  GNOME accessibility; the clipboard is never touched.
+  GNOME accessibility; one it does not list, such as Firefox, is taken for a
+  terminal only if a terminal of that kind is running. The clipboard is never
+  touched.
 - **Snippets**: one `spoken phrase = typed text` line each in `snippets.txt`
   (git-ignored), re-read at each dictation.
 - **Doubled words**: "dans une une page" loses its double (small words only).
