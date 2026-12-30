@@ -374,6 +374,38 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
 - **Sleeping microphone**: Linux suspends an idle microphone and loses about
   half a second of sound waking it up. The window shows "Wait...", then
   "Listening..." once sound arrives.
+#### Benchmark on your own dictations
+
+Set `recording_options.save_dictations_dir` to keep each dictation as
+`<date>.wav` and `<date>.txt`, then:
+
+```bash
+venv/bin/python scripts/bench.py ref ~/dictations
+# correct each <date>.ref.txt by ear, then delete its "# TO CHECK" line
+venv/bin/python scripts/bench.py run ~/dictations --engine tinyasr --engine parakeet
+venv/bin/python scripts/bench.py run ~/dictations --set recording_options.min_chunk_seconds=1.5
+```
+
+The first variant is the baseline. With one engine, `--set` compares your
+configuration with the changed one; with several engines it applies to all of
+them. Each file is replayed through the application's own dictation loop on a
+simulated clock, without opening the microphone, typing, or writing the
+configuration. `src/config.yaml`, models and hotwords are read from the
+repository holding the script, or from `--app-dir`. `--limit N`,
+`--referenced-only` and `--json FILE` (which contains the texts) are also there.
+
+- **WER** counts wrong, missing and extra words against the corrected reference,
+  ignoring case and punctuation ("l'agent" is two words). There is no error rate
+  without a reference. "20" and "vingt" count as different.
+- A WER difference is **inconclusive** when the 95% bootstrap interval over files
+  includes zero, or with fewer than 5 referenced files.
+- **silence s** is the non-speech audio the gate passed to the decoder, counted
+  once. **calc/s** is decoding time per second of sound, **lag** the simulated
+  time between a word being spoken and being typed. Both depend on the machine's
+  load, and so can the text, since a slower decode cuts the windows elsewhere.
+- **peak MB** is the peak resident memory of the variant's own process.
+
+Only the streaming mode is measured. The verdict covers WER only, not speed.
 
 #### New options
 
