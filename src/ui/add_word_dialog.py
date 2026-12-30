@@ -1,5 +1,7 @@
 from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit
 
+from ui.i18n import tr
+from ui.theme import current_theme, stylesheet
 from vocabulary import add_correction, add_term
 
 
@@ -10,21 +12,22 @@ class AddWordDialog(QDialog):
         super().__init__(parent)
         self._terms_path = terms_path
         self._corrections_path = corrections_path
-        self.setWindowTitle('MiniVox: add a word')
+        self.setStyleSheet(stylesheet(current_theme()))
+        self.setWindowTitle(tr('Add a word'))
 
         self.word = QLineEdit()
         self.word.setPlaceholderText('Alyra')
         self.heard = QLineEdit()
-        self.heard.setPlaceholderText('Alira (optional)')
+        self.heard.setPlaceholderText(f"Alira ({tr('optional')})")
 
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.save)
         buttons.rejected.connect(self.reject)
 
         layout = QFormLayout(self)
-        layout.addRow('Word, spelled right', self.word)
-        layout.addRow('Typed instead', self.heard)
-        layout.addRow(QLabel('Used from the next dictation on.'))
+        layout.addRow(tr('Word, spelled right'), self.word)
+        layout.addRow(tr('Typed instead'), self.heard)
+        layout.addRow(QLabel(tr('Used from the next dictation on.')))
         layout.addRow(buttons)
 
     def save(self):

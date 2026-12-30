@@ -154,7 +154,7 @@ recording_options:
   use_streaming:
     value: true
     type: bool
-    description: "Continuous mode only. true = live streaming transcription, text appears while you speak. false = the fast legacy pipeline: record a segment, transcribe it, type it, auto-restart, with the microphone closed during transcription. The other three modes ignore this."
+    description: "Continuous and hold_to_record modes. true = live streaming transcription, text appears while you speak. false = the fast legacy pipeline: record a segment, transcribe it, type it, auto-restart, with the microphone closed during transcription. hold_to_record works live too when this is true; the other two modes ignore it."
   sound_device:
     value: null
     type: str
@@ -269,6 +269,14 @@ post_processing:
 
 # Miscellaneous settings
 misc:
+  interface_language:
+    value: null
+    type: str
+    description: "Language of the menus and windows: en or fr. Empty = the system's."
+    options:
+      - null
+      - en
+      - fr
   print_to_terminal:
     value: true
     type: bool

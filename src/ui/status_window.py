@@ -1,129 +1,172 @@
-import sys
-import os
-from PyQt5.QtCore import Qt, pyqtSignal, pyqtSlot, QTimer
-from PyQt5.QtGui import QFont, QPixmap, QIcon
-from PyQt5.QtWidgets import QApplication, QLabel, QHBoxLayout
+"""The pill: a small mark at the bottom of the screen while MiniVox works.
 
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from ui.base_window import BaseWindow
+One drawing per state, and words only when something is wrong or answered. The
+bars follow the voice, so a microphone that hears nothing shows it.
+"""
 
-class StatusWindow(BaseWindow):
-    statusSignal = pyqtSignal(str)
-    closeSignal = pyqtSignal()
+from PyQt5.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal, pyqtSlot
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
+from PyQt5.QtWidgets import QApplication, QWidget
+
+from ui.i18n import tr
+from ui.theme import ALERT, VOICE, WAIT, current_theme
+
+HEIGHT, BARE_WIDTH = 40, 56
+MARGIN = 8           # room around the pill for its shadow
+ABOVE_SCREEN_BOTTOM = 72
+ICON = 20
+BAR_SHARES = (0.45, 0.85, 1.0, 0.6)
+LATE_SECONDS = 5     # behind the voice by less, there is nothing to tell
+PROBLEM_SECONDS = 5
+
+STARTING, LISTENING, LATE, FINISHING, PROBLEM, NOTE = (
+    'starting', 'listening', 'late', 'finishing', 'problem', 'note')
+
+
+def pill_state(status):
+    """``(state, words)`` shown for a status; state None hides the pill."""
+    name, _, detail = status.partition(':')
+    if name == 'note':
+        return NOTE, detail
+    if name == 'muted':
+        return PROBLEM, tr('Microphone muted')
+    if name == 'error':
+        return PROBLEM, tr('Dictation stopped by an error')
+    if name in ('listening', 'recording'):
+        return (LATE if detail and int(detail) >= LATE_SECONDS else LISTENING), ''
+    if name in ('draining', 'transcribing'):
+        return FINISHING, ''
+    return (STARTING, '') if name == 'starting' else (None, '')
+
+
+class StatusWindow(QWidget):
+    closeSignal = pyqtSignal()  # a click on the pill ends the dictation
 
     def __init__(self):
-        """
-        Initialize the status window.
-        """
-        super().__init__('MiniVox Status', 320, 120)
-        self.initStatusUI()
-        self.statusSignal.connect(self.updateStatus)
-
-    def initStatusUI(self):
-        """
-        Initialize the status user interface.
-        """
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
-        
-        status_layout = QHBoxLayout()
-        status_layout.setContentsMargins(0, 0, 0, 0)
-
-        self.icon_label = QLabel()
-        self.icon_label.setFixedSize(32, 32)
-        microphone_path = os.path.join('assets', 'microphone.png')
-        pencil_path = os.path.join('assets', 'pencil.png')
-        self.microphone_pixmap = QPixmap(microphone_path).scaled(32, 32, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self.pencil_pixmap = QPixmap(pencil_path).scaled(32, 32, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self.icon_label.setPixmap(self.microphone_pixmap)
-        self.icon_label.setAlignment(Qt.AlignCenter)
-
-        self.status_label = QLabel('Recording...')
-        self.status_label.setFont(QFont('Segoe UI', 12))
-
-        status_layout.addStretch(1)
-        status_layout.addWidget(self.icon_label)
-        status_layout.addWidget(self.status_label)
-        status_layout.addStretch(1)
-
-        self.main_layout.addLayout(status_layout)
-        
-    def show(self):
-        """
-        Position the window in the bottom center of the screen and show it.
-        """
-        screen = QApplication.primaryScreen()
-        screen_geometry = screen.geometry()
-        screen_width = screen_geometry.width()
-        screen_height = screen_geometry.height()
-        window_width = self.width()
-        window_height = self.height()
-
-        x = (screen_width - window_width) // 2
-        y = screen_height - window_height - 120
-
-        self.move(x, y)
-        super().show()
-        
-    def closeEvent(self, event):
-        """
-        Emit the close signal when the window is closed.
-        """
-        self.closeSignal.emit()
-        super().closeEvent(event)
+        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
+                         | Qt.WindowDoesNotAcceptFocus)
+        self.setWindowTitle('MiniVox')
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self._font = QFont(self.font())
+        self._font.setPixelSize(14)
+        self._font.setWeight(QFont.Medium)
+        self._theme = current_theme()
+        self._state, self._words = None, ''
+        self._level = 0.0
+        self._problem_timer = QTimer(self, singleShot=True)
+        self._problem_timer.timeout.connect(lambda: self._show(None, ''))
 
     @pyqtSlot(str)
     def updateStatus(self, status):
-        """
-        Update the status window based on the given status.
+        state, words = pill_state(status)
+        if state is None and self._state == PROBLEM:
+            self._problem_timer.start(PROBLEM_SECONDS * 1000)  # time to read it
+            return
+        self._problem_timer.stop()
+        self._show(state, words)
 
-        The legacy modes alternate 'recording' and 'transcribing' because they
-        genuinely do one then the other. Streaming mode does both at once and
-        never stops listening, so it reports a single honest state: 'listening'
-        ('starting' until the microphone delivers its first sound),
-        or 'listening:<n>' when the decoder is n seconds behind the microphone.
-        """
-        if status == 'recording':
-            self.icon_label.setPixmap(self.microphone_pixmap)
-            self.status_label.setText('Recording...')
-            self.show()
-        elif status == 'transcribing':
-            self.icon_label.setPixmap(self.pencil_pixmap)
-            self.status_label.setText('Transcribing...')
-        elif status == 'starting':
-            # The microphone is waking up: what is said now would be lost.
-            self.icon_label.setPixmap(self.microphone_pixmap)
-            self.status_label.setText('Wait...')
-            self.show()
-        elif status.split(':')[0] in ('listening', 'draining'):
-            state, _, behind = status.partition(':')
-            listening = state == 'listening'
-            # 'draining' means the microphone is already closed and only the
-            # backlog is still being typed out.
-            self.icon_label.setPixmap(
-                self.microphone_pixmap if listening else self.pencil_pixmap)
-            label = 'Listening' if listening else 'Finishing'
-            self.status_label.setText(
-                f'{label} (~{behind}s behind)' if behind else f'{label}...')
-            if listening:
-                self.show()
+    @pyqtSlot(float)
+    def updateLevel(self, level):
+        """How loud the voice is, 0 to 1."""
+        self._level = max(level, self._level * 0.6)  # rises at once, falls gently
+        if self._state == LISTENING:
+            self.update()
 
-        elif status.startswith('note:'):
-            self.icon_label.setPixmap(self.pencil_pixmap)
-            self.status_label.setText(status[len('note:'):])
-            self.show()
+    def _show(self, state, words):
+        if state is None:
+            self._state = None
+            self.hide()
+            return
+        if not self.isVisible():
+            self._theme = current_theme()
+            self._level = 0.0
+        self._state, self._words = state, words
+        width = BARE_WIDTH
+        if words:
+            width = QFontMetrics(self._font).horizontalAdvance(words) + ICON + 9 + 2 * 16
+        self.setFixedSize(QSize(width + 2 * MARGIN, HEIGHT + 2 * MARGIN))
+        screen = QApplication.primaryScreen().geometry()
+        self.move(screen.x() + (screen.width() - self.width()) // 2,
+                  screen.y() + screen.height() - self.height() - ABOVE_SCREEN_BOTTOM)
+        self.show()
+        self.update()
 
-        if status in ('idle', 'error', 'cancel'):
-            self.close()
+    def mousePressEvent(self, _event):
+        self.closeSignal.emit()
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        body = QRectF(self.rect()).adjusted(MARGIN, MARGIN, -MARGIN, -MARGIN)
+        painter.setPen(Qt.NoPen)
+        for spread in range(MARGIN, 0, -2):  # a soft shadow, slightly below
+            painter.setBrush(QColor(0, 0, 0, 10))
+            painter.drawRoundedRect(body.adjusted(-spread / 2, 0, spread / 2, spread),
+                                    HEIGHT / 2 + spread / 2, HEIGHT / 2 + spread / 2)
+        painter.setBrush(QColor(self._theme.pill))
+        painter.setPen(QPen(QColor(self._theme.line), 1))
+        painter.drawRoundedRect(body, HEIGHT / 2, HEIGHT / 2)
+
+        left = body.x() + (16 if self._words else (body.width() - ICON) / 2)
+        painter.save()
+        painter.translate(left, body.y() + (HEIGHT - ICON) / 2)
+        self._draw_icon(painter)
+        painter.restore()
+        if self._words:
+            painter.setFont(self._font)
+            painter.setPen(QColor(self._theme.ink))
+            painter.drawText(body.adjusted(16 + ICON + 9, 0, 0, 0),
+                             Qt.AlignVCenter | Qt.AlignLeft, self._words)
+
+    def _draw_icon(self, painter):
+        if self._state == STARTING:
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(WAIT))
+            painter.drawEllipse(QPointF(ICON / 2, ICON / 2), 4.5, 4.5)
+        elif self._state == LISTENING:
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(VOICE))
+            for index, share in enumerate(BAR_SHARES):
+                height = 4 + (ICON - 4) * share * min(1.0, self._level)
+                painter.drawRoundedRect(QRectF(index * 5 + 1, (ICON - height) / 2, 3, height),
+                                        1.5, 1.5)
+        else:
+            colour, lines = _ICONS[self._state]
+            painter.scale(ICON / 24, ICON / 24)
+            painter.setBrush(Qt.NoBrush)
+            painter.setPen(QPen(QColor(colour), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            painter.drawPath(lines)
 
 
-if __name__ == '__main__':
-    app = QApplication(sys.argv)
-    
-    status_window = StatusWindow()
-    status_window.show()
+def _strokes(*lines):
+    """A path made of open lines, each a sequence of points on a 24 x 24 grid."""
+    path = QPainterPath()
+    for first, *others in lines:
+        path.moveTo(*first)
+        for point in others:
+            path.lineTo(*point)
+    return path
 
-    # Simulate status updates
-    QTimer.singleShot(3000, lambda: status_window.statusSignal.emit('transcribing'))
-    QTimer.singleShot(6000, lambda: status_window.statusSignal.emit('idle'))
-    
-    sys.exit(app.exec_())
+
+def _clock():
+    path = _strokes(((12, 7), (12, 12), (15, 14)))
+    path.addEllipse(QPointF(12, 12), 9, 9)
+    return path
+
+
+def _muted_microphone():
+    path = _strokes(((12, 18), (12, 21)), ((4, 3), (20, 21)))
+    path.addRoundedRect(QRectF(9, 3, 6, 11), 3, 3)
+    path.arcMoveTo(QRectF(5, 4, 14, 14), 180)
+    path.arcTo(QRectF(5, 4, 14, 14), 180, 180)
+    return path
+
+
+_ICONS = {
+    LATE: (WAIT, _clock()),
+    FINISHING: (VOICE, _strokes(((4, 20), (5, 16), (16, 5), (19, 8), (8, 19), (4, 20)),
+                                ((13, 20), (20, 20)))),
+    PROBLEM: (ALERT, _muted_microphone()),
+    NOTE: (VOICE, _strokes(((4, 13), (9, 18), (20, 6)))),
+}

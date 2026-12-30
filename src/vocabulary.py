@@ -39,6 +39,14 @@ def _append_line(path, line):
         f.write(('\n' if ends_open else '') + line + '\n')
 
 
+def write_lines(path, lines):
+    """Replace the whole file, or leave it as it was if that fails."""
+    draft = f'{path}.new'
+    with open(draft, 'w', encoding='utf-8') as f:
+        f.writelines(line + '\n' for line in lines)
+    os.replace(draft, path)
+
+
 def add_term(path, term):
     _append_line(path, ' '.join(term.split()))
 

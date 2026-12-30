@@ -1281,6 +1281,38 @@ def test_nothing_is_skipped_when_the_microphone_wakes_up_late(config_manager,
     print('  ok  a microphone waking up late loses nothing more to the click skip')
 
 
+def test_a_microphone_without_sound_is_reported(config_manager, streaming_asr):
+    """Muted, it delivers only zeros; lost, nothing at all."""
+    def statuses_of(signal, stop):
+        reset_state()
+        configure(config_manager)
+        _Mic.load(signal, speed=30.0)
+        thread, seen = make_thread(streaming_asr, _StubWhisperModel()), []
+        thread.statusSignal.connect(seen.append)
+        thread.start()
+        if stop:
+            assert _Mic.exhausted.wait(timeout=15)
+            thread.stop()
+        assert thread.wait(15000), 'the dictation did not end'
+        return seen
+
+    silence = np.zeros(3 * 16000, dtype=np.int16)
+    voice = build_signal([1500], 16000, silence_ms=400)
+    assert 'muted' in statuses_of(silence, stop=True)
+    assert 'muted' not in statuses_of(voice, stop=True)
+    seen = statuses_of(np.concatenate([silence, voice]), stop=True)
+    assert any(s.startswith(('listening', 'draining')) for s in seen[seen.index('muted'):]), seen
+
+    limit = streaming_asr.AUDIO_STALL_SECONDS
+    streaming_asr.AUDIO_STALL_SECONDS = 0.2
+    try:
+        seen = statuses_of(np.zeros(0, dtype=np.int16), stop=False)
+    finally:
+        streaming_asr.AUDIO_STALL_SECONDS = limit
+    assert seen[-2:] == ['muted', 'idle'], seen
+    print('  ok  a muted or lost microphone is said, a lost one ends the dictation')
+
+
 def test_dictations_are_kept_only_on_request(config_manager, streaming_asr):
     """The kept sound is the whole session; the kept text is what was typed."""
     signal = build_signal([900, 900], 16000, 600)
@@ -1450,6 +1482,8 @@ def main():
         ('nothing is skipped when the microphone wakes up late',
          lambda: test_nothing_is_skipped_when_the_microphone_wakes_up_late(
              config_manager, streaming_asr)),
+        ('a microphone without sound is reported',
+         lambda: test_a_microphone_without_sound_is_reported(config_manager, streaming_asr)),
         ('dictations are kept only on request',
          lambda: test_dictations_are_kept_only_on_request(
              config_manager, streaming_asr)),

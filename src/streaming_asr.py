@@ -85,11 +85,27 @@ SETTLE_IDLE_SECONDS = 0.4
 AUDIO_STALL_SECONDS = 2.0
 AUDIO_MAX_REOPENS = 3
 
+# A live microphone always carries some noise. This long without any, from the
+# start, means that it is muted.
+MUTED_SECONDS = 2.0
+MUTED_PEAK = 2  # out of 32768
+
+# The level shown by the pill goes from 0 at a quiet room's noise to 1.
+QUIET_DB, LOUD_DB = -50.0, -20.0
+LEVEL_EVERY_FRAMES = 3
+
 # Pushed by the producer when it exits, after every real frame ahead of it.
 _END_OF_STREAM = object()
 
 
 _MARKS = '.,?!;:…'
+
+
+def _loudness(frame):
+    """How loud a frame is, from 0 to 1."""
+    rms = float(np.sqrt(np.mean(np.square(frame.astype(np.float32)))))
+    level_db = 20 * np.log10(max(rms, 1.0) / 32768.0)
+    return min(1.0, max(0.0, (level_db - QUIET_DB) / (LOUD_DB - QUIET_DB)))
 
 
 def _norm_word(word):
@@ -285,12 +301,15 @@ class StreamingASRThread(QThread):
     """Consumer thread owning a persistent microphone and one OnlineASRProcessor.
 
     Signals:
-        statusSignal: 'starting', 'listening', 'listening:<seconds behind>', 'idle', 'error'.
+        statusSignal: 'starting', 'listening', 'listening:<seconds behind>', 'muted',
+            'draining', 'idle', 'error'.
+        levelSignal: how loud the microphone is, 0 to 1.
         resultSignal: one block of newly *confirmed* text, in spoken order.
         sessionFinished: emitted once after a normal stop finishes draining the tail.
     """
 
     statusSignal = pyqtSignal(str)
+    levelSignal = pyqtSignal(float)
     resultSignal = pyqtSignal(str)
     sessionFinished = pyqtSignal()
 
@@ -318,6 +337,7 @@ class StreamingASRThread(QThread):
         self.mutex = QMutex()
         self._pending_samples = 0
         self._backlog_warned = False
+        self._muted = False  # the microphone delivers nothing, or only zeros
         self._last_status = None
         self._emitted_any = False
 
@@ -861,6 +881,7 @@ class StreamingASRThread(QThread):
         vad = webrtcvad.Vad(2)  # 0 to 3, 3 being the most aggressive
         frames_to_skip = int(KEY_CLICK_SKIP_SECONDS * 1000 / FRAME_DURATION_MS)
         opened_at = time.time()
+        frames_heard, any_noise = 0, False
         hearing = False  # True once the microphone has delivered its first frame
         speech_active = False
         silent_frame_count = 0
@@ -900,16 +921,14 @@ class StreamingASRThread(QThread):
                                 ConfigManager.console_print(
                                     f'Audio stall: no frames from the microphone for '
                                     f'{gap:.1f}s (speech_active={speech_active}).')
+                                self._set_muted(True)
                                 if reopens < AUDIO_MAX_REOPENS:
                                     stalled = True
                                     break
                                 ConfigManager.console_print(
-                                    'Audio stall: reopening did not help, giving up on it.')
+                                    'Audio stall: reopening did not help, ending the dictation.')
+                                self._stop_producer.set()
                             continue
-                        if stall_reported:
-                            ConfigManager.console_print(
-                                f'Audio resumed after {time.time() - last_data_at:.1f}s.')
-                            stall_reported = False
                         last_data_at = time.time()
                         reopens = 0
                         data_ready.clear()
@@ -932,6 +951,14 @@ class StreamingASRThread(QThread):
                             frame = np.frombuffer(raw, dtype=np.int16)
                             if self._recorder is not None:
                                 self._recorder.add_sound(raw)
+
+                            frames_heard += 1
+                            any_noise = any_noise or int(np.abs(frame.astype(np.int32)).max()) > MUTED_PEAK
+                            self._set_muted(
+                                not any_noise
+                                and frames_heard * FRAME_DURATION_MS >= MUTED_SECONDS * 1000)
+                            if frames_heard % LEVEL_EVERY_FRAMES == 0:
+                                self.levelSignal.emit(_loudness(frame))
 
                             if frames_to_skip > 0:
                                 frames_to_skip -= 1
@@ -968,6 +995,11 @@ class StreamingASRThread(QThread):
         finally:
             self._audio_queue.put(_END_OF_STREAM)
             ConfigManager.console_print('Microphone closed.')
+
+    def _set_muted(self, muted):
+        if muted != self._muted:
+            self._muted = muted
+            self._report_backlog()
 
     def _push(self, frame):
         """Queue one frame of audio and account for it in the backlog."""
@@ -1013,6 +1045,9 @@ class StreamingASRThread(QThread):
         if warning:
             ConfigManager.console_print(warning)
 
+        if self._muted:
+            self._emit_status('muted')
+            return
         # 'listening' while the microphone is open, 'draining' once it is not.
         # Either way the lag is appended when it is worth mentioning, because a
         # slow drain is exactly when the user wants to know how much is left.

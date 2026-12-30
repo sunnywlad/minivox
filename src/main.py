@@ -4,7 +4,7 @@ import threading
 import time
 from audioplayer import AudioPlayer
 from pynput.keyboard import Controller
-from PyQt5.QtCore import QObject, QProcess, QThread, QTimer, pyqtSignal
+from PyQt5.QtCore import QObject, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
 
@@ -15,6 +15,7 @@ from result_thread import ResultThread
 from streaming_asr import StreamingASRThread
 from text_cleaner import CleaningError, clean
 from ui.add_word_dialog import AddWordDialog
+from ui.i18n import set_language, tr
 from ui.settings_window import SettingsWindow
 from ui.status_window import StatusWindow
 from transcription import create_local_model
@@ -23,6 +24,7 @@ from input_simulation import InputSimulator
 from utils import ConfigManager
 
 
+LOGO_PATH = os.path.join('assets', 'logo.png')
 NOTE_SECONDS = 4
 HISTORY_LABEL_CHARS = 60
 
@@ -57,12 +59,14 @@ class MiniVoxApp(QObject):
         Initialize the application, opening settings window if no configuration file is found.
         """
         super().__init__()
+        self.restarting = False
         self.app = QApplication(sys.argv)
         # It lives in the tray: closing a window must not end it.
         self.app.setQuitOnLastWindowClosed(False)
-        self.app.setWindowIcon(QIcon(os.path.join('assets', 'ww-logo.png')))
+        self.app.setWindowIcon(QIcon(LOGO_PATH))
 
         ConfigManager.initialize()
+        set_language(ConfigManager.get_config_value('misc', 'interface_language'))
 
         self.settings_window = SettingsWindow()
         self.settings_window.settings_closed.connect(self.on_settings_closed)
@@ -101,40 +105,41 @@ class MiniVoxApp(QObject):
 
         if not ConfigManager.get_config_value('misc', 'hide_status_window'):
             self.status_window = StatusWindow()
+            self.status_window.closeSignal.connect(self.stop_result_thread)
 
         self.create_tray_icon()
         self.key_listener.start()
         activation_key = ConfigManager.get_config_value('recording_options', 'activation_key')
-        self.show_note(f'Ready: {activation_key.upper()}', NOTE_SECONDS)
+        self.show_note(tr('Ready: {key}', key=activation_key.upper()), NOTE_SECONDS)
 
     def create_tray_icon(self):
         """
         Create the system tray icon and its context menu.
         """
-        self.tray_icon = QSystemTrayIcon(QIcon(os.path.join('assets', 'ww-logo.png')), self.app)
+        self.tray_icon = QSystemTrayIcon(QIcon(LOGO_PATH), self.app)
 
         tray_menu = QMenu()
 
-        settings_action = QAction('Open Settings', self.app)
+        settings_action = QAction(tr('Settings'), self.app)
         settings_action.triggered.connect(self.settings_window.show)
         tray_menu.addAction(settings_action)
 
         self.add_word_dialog = AddWordDialog(
             ConfigManager.get_config_value('model_options', 'local', 'parakeet_hotwords_file'),
             ConfigManager.get_config_value('model_options', 'local', 'corrections_file'))
-        add_word_action = QAction('Add a Word...', self.app)
+        add_word_action = QAction(tr('Add a word...'), self.app)
         add_word_action.triggered.connect(self.add_word_dialog.show)
         tray_menu.addAction(add_word_action)
 
-        self.history_menu = tray_menu.addMenu('Copy a Recent Dictation')
+        self.history_menu = tray_menu.addMenu(tr('Copy a recent dictation'))
         self.history_menu.setEnabled(False)
 
         if ConfigManager.get_config_value('post_processing', 'cleanup_model'):
-            cleanup_action = QAction('Clean the Last Dictation', self.app)
+            cleanup_action = QAction(tr('Correct the last dictation'), self.app)
             cleanup_action.triggered.connect(self.clean_last_dictation)
             tray_menu.addAction(cleanup_action)
 
-        exit_action = QAction('Exit', self.app)
+        exit_action = QAction(tr('Quit'), self.app)
         exit_action.triggered.connect(self.exit_app)
         tray_menu.addAction(exit_action)
 
@@ -173,7 +178,8 @@ class MiniVoxApp(QObject):
         During a dictation, end it first. If the user typed or clicked since,
         the corrected text is copied instead, ready to paste.
         """
-        if self.cleanup_thread and self.cleanup_thread.isRunning():
+        if self.settings_window.choosing_key or (
+                self.cleanup_thread and self.cleanup_thread.isRunning()):
             return
         if self.result_thread and self.result_thread.isRunning():
             self.clean_when_done = True
@@ -181,17 +187,17 @@ class MiniVoxApp(QObject):
             return
         if self.before_cleanup is not None and self.cursor.can_erase:
             self.replace_on_screen(self.before_cleanup)
-            self.show_note('Switched back', NOTE_SECONDS)
+            self.show_note(tr('Switched back'), NOTE_SECONDS)
             return
         if not self.history.last:
-            self.show_note('Nothing to clean', NOTE_SECONDS)
+            self.show_note(tr('Nothing to correct'), NOTE_SECONDS)
             return
         self.cleanup_thread = CleanupThread(
             self.history.last, ConfigManager.get_config_section('post_processing'))
         self.cleanup_thread.done.connect(self.on_cleaned)
         self.cleanup_thread.failed.connect(
-            lambda reason: self.show_note(f'Not cleaned: {reason}', NOTE_SECONDS))
-        self.show_note('Correcting...')
+            lambda reason: self.show_note(tr('Not corrected: {reason}', reason=reason), NOTE_SECONDS))
+        self.show_note(tr('Correcting...'))
         self.cleanup_thread.start()
 
     def on_cleaned(self, text):
@@ -200,14 +206,14 @@ class MiniVoxApp(QObject):
             return  # a new dictation has begun
         original = self.history.last
         if text == original:
-            self.show_note('Nothing to correct', NOTE_SECONDS)
+            self.show_note(tr('Nothing to correct'), NOTE_SECONDS)
         elif self.cursor.can_erase and self.on_screen.strip() == original:
             trailing = self.on_screen[len(self.on_screen.rstrip()):]
             self.replace_on_screen(text + trailing)
-            self.show_note('Corrected', NOTE_SECONDS)
+            self.show_note(tr('Corrected'), NOTE_SECONDS)
         else:
             copy_to_clipboard(text, self.app.clipboard())
-            self.show_note('Corrected, ready to paste', NOTE_SECONDS)
+            self.show_note(tr('Corrected, ready to paste'), NOTE_SECONDS)
 
     def replace_on_screen(self, text):
         """Rewrite the dictated text that ends at the cursor."""
@@ -237,9 +243,8 @@ class MiniVoxApp(QObject):
 
     def restart_app(self):
         """Restart the application to apply the new settings."""
-        self.cleanup()
-        QApplication.quit()
-        QProcess.startDetached(sys.executable, sys.argv)
+        self.restarting = True
+        self.exit_app()
 
     def on_settings_closed(self):
         """
@@ -257,6 +262,8 @@ class MiniVoxApp(QObject):
         """
         Called when the activation key combination is pressed.
         """
+        if self.settings_window.choosing_key:
+            return
         if self.result_thread and self.result_thread.isRunning():
             recording_mode = ConfigManager.get_config_value('recording_options', 'recording_mode')
             if recording_mode == 'press_to_toggle':
@@ -279,9 +286,9 @@ class MiniVoxApp(QObject):
         """
         Start the result thread to record audio and transcribe it.
 
-        In continuous mode with use_streaming true this starts a streaming
-        session: one microphone stream stays open until the activation key is
-        pressed again, feeding a single LocalAgreement decoder that types out
+        In continuous and hold_to_record modes with use_streaming true this
+        starts a streaming session: one microphone stream stays open until the
+        activation key is pressed again, or released, feeding a single LocalAgreement decoder that types out
         text as soon as two successive decodes agree on it. With use_streaming
         false, and in every other mode, the legacy record-then-transcribe
         thread is used instead.
@@ -291,15 +298,17 @@ class MiniVoxApp(QObject):
         self.on_screen, self.before_cleanup = '', None
 
         recording_mode = ConfigManager.get_config_value('recording_options', 'recording_mode')
-        use_streaming = ConfigManager.get_config_value('recording_options', 'use_streaming')
-        if recording_mode == 'continuous' and use_streaming:
+        use_live_text = (recording_mode in ('continuous', 'hold_to_record')
+                         and ConfigManager.get_config_value('recording_options', 'use_streaming'))
+        if use_live_text:
             self.result_thread = StreamingASRThread(self.local_model, self.cursor)
             self.result_thread.sessionFinished.connect(self.on_streaming_finished)
         else:
             self.result_thread = ResultThread(self.local_model)
         if not ConfigManager.get_config_value('misc', 'hide_status_window'):
             self.result_thread.statusSignal.connect(self.status_window.updateStatus)
-            self.status_window.closeSignal.connect(self.stop_result_thread)
+            if use_live_text:
+                self.result_thread.levelSignal.connect(self.status_window.updateLevel)
         self.result_thread.resultSignal.connect(self.on_transcription_complete)
         self.result_thread.start()
 
@@ -380,7 +389,10 @@ class MiniVoxApp(QObject):
         """
         Start the application.
         """
-        sys.exit(self.app.exec_())
+        status = self.app.exec_()
+        if self.restarting:
+            os.execv(sys.executable, [sys.executable] + sys.argv)
+        sys.exit(status)
 
 
 if __name__ == '__main__':
