@@ -63,7 +63,9 @@ class MiniVoxApp(QObject):
         """
         super().__init__()
         self.restarting = False
-        self.app = QApplication(sys.argv)
+        # GNOME finds the name and icon to show through these two.
+        self.app = QApplication(['minivox'] + sys.argv[1:])
+        self.app.setApplicationName('minivox')
         # It lives in the tray: closing a window must not end it.
         self.app.setQuitOnLastWindowClosed(False)
         self.app.setWindowIcon(QIcon(LOGO_PATH))
