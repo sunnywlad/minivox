@@ -1169,6 +1169,15 @@ def test_a_pause_closes_the_sentence(config_manager, streaming_asr):
     assert dictate('.', '.', final=True, begins=line) == ('La fin\n', 'La fin\n')
     assert dictate('', '', final=True, begins=line) == ('La fin\n', 'La fin\n')
     configure(config_manager)
+
+    # Sound without a word counts as a pause, but not while one is held back.
+    def wordless(mark, commited):
+        return streaming_asr.StreamingASRThread._wordless_seconds(types.SimpleNamespace(
+            transcript_buffer=types.SimpleNamespace(closing_mark=mark), commited=commited,
+            buffer_time_offset=10.0, audio_buffer=[0.0] * (3 * streaming_asr.SAMPLE_RATE)))
+    assert wordless('.', [(10.0, 10.5, ' fin')]) == 2.5
+    assert wordless(None, [(10.0, 10.5, ' fin')]) == 0
+    assert wordless('', []) == 0
     print('  ok  a pause types the mark, the next words may take it back')
 
 

@@ -488,9 +488,9 @@ class StreamingASRThread(QThread):
         # buffer grew unchecked and every pass re-decoded all of it.
         # Silence after which the sentence is closed on screen. The gate stops
         # forwarding sound after silence_duration, so that part is already spent.
-        close_after_seconds = max(SETTLE_IDLE_SECONDS, float(
-            recording_options.get('pause_seconds') or 2.0)
-            - (recording_options.get('silence_duration') or 900) / 1000)
+        pause_seconds = float(recording_options.get('pause_seconds') or 2.0)
+        close_after_seconds = max(SETTLE_IDLE_SECONDS, pause_seconds
+                                  - (recording_options.get('silence_duration') or 900) / 1000)
 
         max_buffer_samples = int(
             float(recording_options.get('max_buffer_seconds') or 12) * SAMPLE_RATE)
@@ -619,6 +619,15 @@ class StreamingASRThread(QThread):
                 settled = False
                 last_progress_at = time.time()
 
+            # Room noise can keep the gate open: sound without any word is a pause
+            # too. A stricter gate would find it, but the decoder then mishears
+            # the words around it.
+            if (not producer_done and not self._paused and collected_samples < min_chunk_samples
+                    and self._wordless_seconds(online) >= pause_seconds):
+                if self._spoken.holding:
+                    self._emit_confirmed(None, release=True)
+                self._close_sentence(online)
+
             self._settle_backlog(consumed_samples)
 
             if producer_done and not collected and self._audio_queue.empty():
@@ -685,6 +694,15 @@ class StreamingASRThread(QThread):
     def _buffer_samples(online):
         """Length of the processor's rolling audio buffer, 0 if it has none."""
         return len(getattr(online, 'audio_buffer', ()))
+
+    @classmethod
+    def _wordless_seconds(cls, online):
+        """Sound decoded since the last word ended; 0 while a word is held back."""
+        if (getattr(online.transcript_buffer, 'closing_mark', None) is None
+                or not online.commited):
+            return 0.0
+        heard_until = online.buffer_time_offset + cls._buffer_samples(online) / float(SAMPLE_RATE)
+        return heard_until - online.commited[-1][1]
 
     @classmethod
     def _enforce_buffer_cap(cls, online, max_samples):
