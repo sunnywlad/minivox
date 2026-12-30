@@ -519,6 +519,7 @@ def configure(config_manager, overrides=None):
         ('recording_options', 'backlog_warning_seconds'): 15,
         ('recording_options', 'tail_flush_seconds'): 4,
         ('recording_options', 'sound_device'): None,
+        ('recording_options', 'save_dictations_dir'): None,
         ('model_options', 'common', 'language'): 'fr',
         ('model_options', 'common', 'temperature'): 0.0,
         ('model_options', 'common', 'initial_prompt'): 'Hermes, Anthropic, Solidity.',
