@@ -150,9 +150,10 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
   la parenthèse", "point d'interrogation", "point d'exclamation". With
   `newline_key: ctrl+j`, also "à la ligne" and "nouveau paragraphe": Ctrl+J in a
   terminal, where Shift+Enter may send the message, and Shift+Enter
-  (`newline_key_elsewhere`) in other windows. The focused window is told by
-  GNOME accessibility; one it does not list, such as Firefox, is taken for a
-  terminal only if a terminal of that kind is running. The clipboard is never
+  (`newline_key_elsewhere`) in other windows. GNOME accessibility tells
+  whether a terminal has the focus; one it does not list, such as kitty, is
+  assumed to have it whenever it is running. Only terminals are asked: asking
+  every application came with background programs freezing. The clipboard is never
   touched. "Le retour à la ligne" or "une nouvelle ligne" stay words, and so
   does a line command dictated between quotation marks.
 - **Snippets**: one `spoken phrase = typed text` line each in `snippets.txt`

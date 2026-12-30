@@ -1284,25 +1284,24 @@ def test_a_line_break_is_a_key(config_manager):
     from input_simulation import InputSimulator
     config_manager.set_config_value('ctrl+j', 'post_processing', 'newline_key')
     config_manager.set_config_value('shift+enter', 'post_processing', 'newline_key_elsewhere')
-    # None: no answer. '': nobody claims the focus, as when Firefox has it.
-    for app, running, key in (('ptyxis', set(), 'ctrl+j'), (None, set(), 'ctrl+j'),
-                              ('google chrome', {'kitty'}, 'shift+enter'),
-                              ('', {'firefox', 'ptyxis'}, 'shift+enter'),
-                              ('', {'firefox', 'kitty'}, 'ctrl+j')):
-        focused_app.focused_app = lambda app=app: app
+    # None: no answer. '': no listed terminal has the focus.
+    for name, running, key in (('ptyxis', set(), 'ctrl+j'), (None, set(), 'ctrl+j'),
+                               ('', {'firefox', 'ptyxis'}, 'shift+enter'),
+                               ('', {'firefox', 'kitty'}, 'ctrl+j')):
+        focused_app.focused_terminal = lambda name=name: name
         focused_app._running_programs = lambda running=running: running
-        assert InputSimulator._newline_key() == key, (app, running, key)
+        assert InputSimulator._newline_key() == key, (name, running, key)
     # No answer in time: what had the focus when the dictation started decides.
     focused_app._running_programs = set
     for at_start, key in (('', 'shift+enter'), ('ptyxis', 'ctrl+j')):
-        focused_app.focused_app = lambda *timeout, at_start=at_start: at_start
+        focused_app.focused_terminal = lambda *timeout, at_start=at_start: at_start
         focused_app.look_ahead()
         deadline = time.monotonic() + 2
         while focused_app._at_start is None and time.monotonic() < deadline:
             time.sleep(0.01)
-        focused_app.focused_app = lambda: None
+        focused_app.focused_terminal = lambda: None
         assert InputSimulator._newline_key() == key, (at_start, key)
-    focused_app.focused_app = lambda: 'ptyxis'
+    focused_app.focused_terminal = lambda: 'ptyxis'
     simulator = InputSimulator.__new__(InputSimulator)
     simulator.input_method, simulator._dotool_done_at = 'dotool', 0.0
     simulator.dotool_process = types.SimpleNamespace(stdin=io.StringIO())

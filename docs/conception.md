@@ -155,9 +155,10 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
   parenthèse », « point d'interrogation », « point d'exclamation ». Avec
   `newline_key: ctrl+j`, aussi « à la ligne » et « nouveau paragraphe » : Ctrl+J
   dans un terminal, où Maj+Entrée peut envoyer le message, et Maj+Entrée
-  (`newline_key_elsewhere`) ailleurs. La fenêtre active est reconnue par
-  l'accessibilité de GNOME ; celle qu'elle ne voit pas, comme Firefox, n'est
-  prise pour un terminal que si un terminal de ce genre est ouvert. Le
+  (`newline_key_elsewhere`) ailleurs. L'accessibilité de GNOME dit si un
+  terminal est actif ; un terminal qu'elle ne voit pas, comme kitty, est supposé
+  actif dès qu'il est ouvert. Seuls les terminaux sont interrogés : quand toutes
+  les applications l'étaient, des programmes d'arrière-plan se figeaient. Le
   presse-papiers n'est jamais touché. « Le retour à la ligne » ou « une nouvelle
   ligne » restent des mots, comme une commande de ligne dictée entre guillemets.
 - **Textes types** : une ligne `phrase dite = texte tapé` par texte dans
