@@ -4,7 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [MiniVox 1.0.0] - 2026-12-30
+The fork becomes MiniVox. How it got there: [docs/design.md](docs/design.md).
+### Added
+- Live dictation: the text is typed while you speak, with three local engines.
+- A sentence is closed during a pause, and reopened if it goes on.
+- F8 corrects the last dictation in place; pressed again, it brings it back.
+- French agreement with the speaker, spoken commands, ready-made texts, word lists.
+- A pill that follows the voice and tells when the microphone is muted or lost.
+- Simple settings, in French and English; start with the computer; hold-to-talk live.
+- One-command installation on Linux.
+
+### Removed
+- The start window: MiniVox listens for its key as soon as it is launched.
+
+## [Unreleased in WhisperWriter]
 ### Added
 - New settings window to configure WhisperWriter.
 - New main window to either start the keyboard listener or open the settings window.
