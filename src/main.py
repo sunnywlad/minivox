@@ -4,12 +4,10 @@ import threading
 
 import sounddevice
 import soundfile
-from PyQt5.QtCore import QObject, QThread, QTimer, pyqtSignal
+from PyQt5.QtCore import QObject, QTimer
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
 
-import grammar
-from agreement import Agreement
 from dictation_history import DictationHistory, copy_to_clipboard
 from key_listener import KeyListener
 from result_thread import ResultThread
@@ -20,7 +18,7 @@ from ui.i18n import set_language, tr
 from ui.settings_window import SettingsWindow
 from ui.status_window import StatusWindow
 from transcription import create_local_model
-from typed_text import CursorGuard, join_typed, retype, split_erasures
+from typed_text import CursorGuard, split_erasures
 from focused_app import look_ahead
 from input_simulation import InputSimulator
 from utils import ConfigManager
@@ -31,27 +29,6 @@ CHIME_PATH = os.path.join('assets', 'chime.wav')
 CHIME_VOLUME = 0.18
 NOTE_SECONDS = 4
 HISTORY_LABEL_CHARS = 60
-
-
-class SpellingThread(QThread):
-    """Corrects the spelling of a dictation away from the interface."""
-
-    done = pyqtSignal(str, str)  # the text as dictated, then corrected
-
-    def __init__(self, text, options):
-        super().__init__()
-        self._text = text
-        self._options = options
-
-    def run(self):
-        text = self._text
-        try:
-            text = grammar.correct(text, self._options['grammar_dir'])
-        except grammar.GrammarError as error:
-            ConfigManager.console_print(f'Spelling not checked: {error}')
-        # The checker may undo it: "déçu" and "déçue" sound the same.
-        agreement = Agreement.from_config(self._options)
-        self.done.emit(self._text, agreement.apply(text) if agreement else text)
 
 
 class MiniVoxApp(QObject):
@@ -93,8 +70,6 @@ class MiniVoxApp(QObject):
         self.cursor = CursorGuard(watching=self.key_listener.hears_only_the_user)
         self.key_listener.add_callback("on_user_action", self.cursor.user_acted)
         self.history = DictationHistory()
-        self.spelling_thread = None
-        self.on_screen = ''  # the dictated text that surely ends at the cursor
 
         model_options = ConfigManager.get_config_section('model_options')
         model_path = model_options.get('local', {}).get('model_path')
@@ -165,43 +140,12 @@ class MiniVoxApp(QObject):
             self.status_window.updateStatus('idle')
 
     def finish_dictation(self):
-        """Once all is typed, correct the spelling; the sound then says it is final."""
-        if not self.history.end():
-            self.play_sound_once_typed()
-            return
-        self.list_recent_dictations()
-        options = ConfigManager.get_config_section('post_processing')
-        french = ConfigManager.get_config_value('model_options', 'common', 'language') == 'fr'
-        if not (french and os.path.isdir(options.get('grammar_dir') or '')):
-            self.play_sound_once_typed()
-            return
-        if self.spelling_thread:
-            self.spelling_thread.wait()  # Qt crashes if a running thread is dropped
-        self.spelling_thread = SpellingThread(self.history.last, options)
-        self.spelling_thread.done.connect(self.on_spelling_checked)
-        self.spelling_thread.start()
-
-    def on_spelling_checked(self, original, corrected):
-        """Put the correction in place, unless the user or a new dictation has
-        moved on: nothing may be erased then."""
-        if corrected != original:
-            self.history.replace(original, corrected)
+        """Keep the dictation in the tray menu; the sound says the text is final."""
+        if self.history.end():
             self.list_recent_dictations()
-            if self.cursor.can_erase and self.on_screen.strip() == original:
-                trailing = self.on_screen[len(self.on_screen.rstrip()):]
-                self.replace_on_screen(corrected + trailing)
-                ConfigManager.console_print('Spelling corrected.')
         self.play_sound_once_typed()
 
-    def replace_on_screen(self, text):
-        """Rewrite the dictated text that ends at the cursor."""
-        self.input_simulator.typewrite(retype(self.on_screen, text))
-        self.cursor.text_typed()
-        self.on_screen = text
-
     def cleanup(self):
-        if self.spelling_thread:
-            self.spelling_thread.wait()
         if self.result_thread and self.result_thread.isRunning():
             if isinstance(self.result_thread, StreamingASRThread):
                 # Hard shutdown: drop the backlog instead of transcribing it.
@@ -274,7 +218,6 @@ class MiniVoxApp(QObject):
         """
         if self.result_thread and self.result_thread.isRunning():
             return
-        self.on_screen = ''
         if ConfigManager.get_config_value('post_processing', 'newline_key'):
             look_ahead()
 
@@ -337,9 +280,7 @@ class MiniVoxApp(QObject):
         When the transcription is complete, type the result and start listening for the activation key again.
         """
         if self.cursor.moved:  # what was typed may not end at the cursor any more
-            self.on_screen = ''
             _, result = split_erasures(result)
-        self.on_screen = join_typed([self.on_screen, result])
         self.input_simulator.typewrite(result)
         self.cursor.text_typed()
         self.history.add(result)

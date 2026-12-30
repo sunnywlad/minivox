@@ -1,8 +1,7 @@
 """Text already typed in someone's window, and when it may still be revised.
 
 A fragment to type may begin with ``ERASE`` characters: each one takes back the
-last character typed. That is how a sentence closed during a pause is reopened,
-and how a dictation is rewritten in place.
+last character typed. That is how a sentence closed during a pause is reopened.
 """
 
 import threading

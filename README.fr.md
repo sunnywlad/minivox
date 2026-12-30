@@ -11,7 +11,6 @@
 | ⌨️ **En direct** | Les mots s'écrivent dans toute application pendant que vous parlez |
 | 🔒 **Privé** | Rien ne quitte votre ordinateur |
 | ⏸️ **Pauses** | La phrase se ferme quand vous vous arrêtez, et se rouvre si vous continuez |
-| ✨ **Orthographe** | Les fautes qui ne s'entendent pas sont corrigées à la fin : *les thé* devient *les thés* |
 | 🧑 **Accord** | *Je suis content* ou *contente* : vous choisissez |
 | 📖 **Vos mots** | Noms, corrections, et phrases courtes qui en écrivent de longues |
 | 🗣️ **Mise en forme à la voix** | *À la ligne*, *ouvre les guillemets*... |
@@ -22,7 +21,7 @@ Sur un portable de 2019 (Intel i5-10210U, 8 Go de mémoire, sans carte graphique
 
 | Retard sur la voix | Mots faux | Mémoire | Disque |
 |---|---|---|---|
-| 1,5 s | 4,5 % | 220 Mo | 390 Mo |
+| 1,5 s | 4,5 % | 220 Mo | 350 Mo |
 
 <sub>Retard : médiane sur trois longues dictées. Mots faux : 11 sur 244, une seule voix. [Comment c'est mesuré](docs/conception.md)</sub>
 

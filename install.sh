@@ -1,13 +1,11 @@
 #!/bin/sh
 # Install MiniVox on Linux (x86-64): a Python environment, the French speech
-# model, the French grammar checker and an entry in the applications menu.
-# Nothing needs root.
+# model and an entry in the applications menu. Nothing needs root.
 set -eu
 cd "$(dirname "$0")"
 
 RELEASE=https://github.com/sunnywlad/minivox/releases/download/tinyasr-c2e03f2
 TINYASR=https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models
-GRAMMALECTE=https://grammalecte.net/zip/Grammalecte-fr-v2.3.0.zip
 
 PYTHON=${PYTHON:-python3}
 unpacking=$(mktemp -d "${TMPDIR:-/var/tmp}/minivox.XXXXXX")
@@ -46,13 +44,6 @@ fetch "$TINYASR/fr-de.tzf.gz" models/tinyasr-fr/model.tzf \
   18d414e8063fc51930fde88790432d1072043f8a23962c494371471d3cdbb4dc
 fetch "$TINYASR/silero_vad.onnx.gz" models/tinyasr-fr/silero_vad.onnx \
   f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31
-
-if [ ! -d models/grammalecte ]; then
-  say 'Grammar checker'
-  fetch "$GRAMMALECTE" "$unpacking/grammalecte.zip" \
-    aaa4219704857778038ecc1db18f6a907994c0125b8e762dcecc69130280684f
-  "$PYTHON" -m zipfile -e "$unpacking/grammalecte.zip" models/grammalecte
-fi
 
 say 'Applications menu'
 applications=${XDG_DATA_HOME:-$HOME/.local/share}/applications

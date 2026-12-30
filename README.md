@@ -11,7 +11,6 @@
 | ⌨️ **Live typing** | Words appear in any application while you speak |
 | 🔒 **Private** | Nothing leaves your computer |
 | ⏸️ **Pauses** | The sentence closes when you stop, and reopens if you go on |
-| ✨ **Spelling** | Mistakes nobody can hear are corrected when you stop: *les thé* becomes *les thés* |
 | 🧑 **Agreement** | *Je suis content* or *contente*: you choose |
 | 📖 **Your words** | Names, corrections, and short phrases that write long texts |
 | 🗣️ **Voice formatting** | *À la ligne*, *ouvre les guillemets*... |
@@ -22,7 +21,7 @@ On a 2019 laptop (Intel i5-10210U, 8 GB of RAM, no graphics card):
 
 | Delay behind the voice | Wrong words | Memory | Disk |
 |---|---|---|---|
-| 1.5 s | 4.5 % | 220 MB | 390 MB |
+| 1.5 s | 4.5 % | 220 MB | 350 MB |
 
 <sub>Delay: median over three long dictations. Wrong words: 11 of 244, one speaker. [How it was measured](docs/design.md)</sub>
 
@@ -62,7 +61,7 @@ A fork of [WhisperWriter](https://github.com/savbell/whisper-writer) by savbell.
 |---|---|---|
 | [TinyASR](https://github.com/dkaraush/tinyasr) | Speech recognition | Apache 2.0 |
 | [whisper_streaming](https://github.com/ufal/whisper_streaming) | Live decoding method | MIT |
-| [Grammalecte](https://grammalecte.net) | French grammar and dictionary | GPL v3, MPL 2.0 |
+| [Grammalecte](https://grammalecte.net) | French word list, for agreement | MPL 2.0 |
 
 ## Licence
 

@@ -242,10 +242,6 @@ post_processing:
       - null
       - masculine
       - feminine
-  grammar_dir:
-    value: models/grammalecte
-    type: str
-    description: "Folder of Grammalecte, which corrects the spelling at the end of a dictation in French. Empty = no correction."
   snippets_file:
     value: snippets.txt
     type: str

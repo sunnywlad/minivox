@@ -51,11 +51,10 @@ class _App(main.MiniVoxApp):
     def __init__(self, qt):
         QObject.__init__(self)
         self.app = qt
-        self.result_thread = self.spelling_thread = None
+        self.result_thread = None
         self.cursor = CursorGuard()
         self.history = DictationHistory()
         self.input_simulator = _Screen()
-        self.on_screen = ''
         self.sounds = 0
 
     def list_recent_dictations(self):
@@ -65,74 +64,29 @@ class _App(main.MiniVoxApp):
         self.sounds += 1
 
     def dictate(self, *fragments):
-        self.on_screen = ''
         self.result_thread = main.StreamingASRThread(None)
         for fragment in fragments:
             self.on_transcription_complete(fragment)
 
-    def wait_for_spelling(self):
-        self.spelling_thread.wait()
-        self.app.processEvents()
 
-
-def test_spelling_corrected_at_the_end(qt):
-    real_correct = main.grammar.correct
-    main.grammar.correct = lambda text, _folder: text.replace('les thé', 'les thés')
-    os.makedirs(os.path.join('models', 'grammalecte'))
-    ConfigManager.set_config_value('masculine', 'post_processing', 'speaker_gender')
-    ConfigManager.set_config_value('fr', 'model_options', 'common', 'language')
+def test_a_dictation_ends(qt):
     app = _App(qt)
     app.input_simulator.fragments = ['Avant. ']
-    app.dictate('Je suis', ' déçue. ', '\b\b par les thé. ')
+    app.dictate('Un', ' deux. ', '\b\b et trois. ')
+    assert app.input_simulator.text == 'Avant. Un deux et trois. '
     app.finish_dictation()
-    assert not app.sounds, 'the sound says the text is final'
-    app.wait_for_spelling()
-    assert app.input_simulator.text == 'Avant. Je suis déçu par les thés. '
-    assert app.history.last == 'Je suis déçu par les thés.' and app.sounds == 1
+    assert app.history.last == 'Un deux et trois.' and app.sounds == 1
 
-    # After a click, nothing on screen may change; the tray menu has the correction.
-    app.dictate('Tous les thé. ')
+    # Nothing was said: no entry in the tray menu, but the sound still comes.
     app.finish_dictation()
-    app.cursor.user_acted()
-    before = app.input_simulator.text
-    app.wait_for_spelling()
-    assert app.input_simulator.text == before
-    assert app.history.last == 'Tous les thés.' and app.sounds == 2
+    assert app.history.entries == ['Un deux et trois.'] and app.sounds == 2
 
     # A click while dictating: the start is elsewhere, so nothing is erased.
-    app.dictate('Un, les thé')
-    app.cursor.user_acted()
-    app.on_transcription_complete('\b\bdeux ')
-    assert app.on_screen == 'deux '
-    app.history.end()
-
-    # The next dictation has begun: it is left alone.
-    app.dictate('Voici les thé. ')
-    app.finish_dictation()
-    app.dictate('La suite')
+    app.dictate('Quatre. ')
     before = app.input_simulator.text
-    app.wait_for_spelling()
-    assert app.input_simulator.text == before and app.on_screen == 'La suite'
-    assert app.history.last == 'Voici les thés.'
-    app.history.end()
-
-    # The checker fails, or the language has none: the text stays, the sound comes.
-    def fail(_text, _folder):
-        raise main.grammar.GrammarError('broken')
-    main.grammar.correct = fail
-    sounds, checked = app.sounds, app.spelling_thread
-    app.dictate('Et les thé. ')
-    app.finish_dictation()
-    app.wait_for_spelling()
-    assert app.on_screen == 'Et les thé. ' and app.sounds == sounds + 1
-    assert app.spelling_thread is not checked
-    checked = app.spelling_thread
-    ConfigManager.set_config_value('en', 'model_options', 'common', 'language')
-    app.dictate('Hello. ')
-    app.finish_dictation()
-    assert app.spelling_thread is checked and app.sounds == sounds + 2
-    ConfigManager.set_config_value('fr', 'model_options', 'common', 'language')
-    main.grammar.correct = real_correct
+    app.cursor.user_acted()
+    app.on_transcription_complete('\b\bCinq. ')
+    assert app.input_simulator.text == before + 'Cinq. '
 
 
 def test_pill(_qt):
@@ -212,7 +166,7 @@ def test_french_has_every_text(_qt):
 
 
 def run():
-    checks = [test_spelling_corrected_at_the_end, test_pill, test_keys, test_settings,
+    checks = [test_a_dictation_ends, test_pill, test_keys, test_settings,
               test_french_has_every_text]
     with tempfile.TemporaryDirectory() as folder:
         os.environ['XDG_CONFIG_HOME'] = os.path.join(folder, 'config')

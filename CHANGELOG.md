@@ -9,7 +9,6 @@ The fork becomes MiniVox. How it got there: [docs/design.md](docs/design.md).
 ### Added
 - Live dictation: the text is typed while you speak, with three local engines.
 - A sentence is closed during a pause, and reopened if it goes on.
-- French spelling corrected in place when the dictation ends.
 - French agreement with the speaker, spoken commands, ready-made texts, word lists.
 - A pill that follows the voice and tells when the microphone is muted or lost.
 - Simple settings, in French and English; start with the computer; hold-to-talk live.

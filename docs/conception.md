@@ -168,14 +168,12 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
   toutes à raison.
 - **Dictées récentes** : le menu de l'icône recopie l'une des dix dernières,
   gardées en mémoire vive seulement.
-- **Orthographe** : à la fin d'une dictée en français,
-  [Grammalecte](https://grammalecte.net) la relit en 0,6 s, quelle que soit sa
-  longueur. MiniVox efface à partir du premier mot changé, retape la suite, puis
-  joue le son de fin. Si l'utilisateur a tapé ou cliqué entre-temps, l'écran reste
-  tel quel et le menu de l'icône garde le texte corrigé. Une dictée se trompe de
-  lettres plus que de sons : seules les corrections qui se prononcent pareil sont
-  gardées (« les thé » devient « les thés », mais « pull request » ne devient pas
-  « poule »). Sur 3 307 mots dictés, 9 corrections, dont une ou deux discutables.
+- **Correcteur de grammaire** : essayé à la fin de chaque dictée, puis retiré.
+  [Grammalecte](https://grammalecte.net) était rapide (0,6 s), et seules les
+  corrections qui se prononcent pareil étaient gardées. Sur 33 641 mots dictés,
+  hors majuscules, il en changeait pourtant 63 : 20 à raison, 35 à tort, 8
+  discutables. Les mots étrangers et les sigles expliquent 14 des erreurs ; les
+  autres portent sur du français courant.
 - **Correction par un modèle de langage** : essayée derrière une touche (F8), puis
   retirée. [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
   prenait 5 à 10 s et 850 Mo, et trouvait peu à redire à l'usage : le moteur avait
@@ -205,7 +203,6 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
 | `local.parakeet_hotwords_score` | force du biais | `2.0` |
 | `local.best_of` | candidats par repli de température (Whisper) | `1` |
 | `post.spoken_commands` / `newline_key` / `snippets_file` | commandes parlées, touche du saut de ligne, textes types | `true` / vide / `snippets.txt` |
-| `post.grammar_dir` | orthographe corrigée à la fin d'une dictée ; vide = pas de correction | `models/grammalecte` |
 | `recording.save_dictations_dir` | garde son et texte des dictées, pour un banc de mesure ; vide = rien n'est gardé | vide |
 | `recording.max_buffer_seconds` | plafond du buffer glissant | `20` |
 | `recording.min_chunk_seconds` / `buffer_trimming_seconds` | cadence et découpe, réglées pour Parakeet | `2.0` / `10` |
