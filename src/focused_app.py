@@ -5,6 +5,7 @@ tell. Run as a script: the bindings (python3-gi, gir1.2-atspi-2.0) belong to the
 system's Python, not to this application's environment.
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -56,7 +57,8 @@ def _ask_accessibility_bus():
     """The focused application's name, '' when none claims the focus.
 
     Raises when an application did not answer and no other has the focus: it may
-    be the one.
+    be the one. The application that runs this script is skipped: it is waiting
+    for the answer, so it could not reply, and it never has the focus here.
     """
     import gi
     gi.require_version('Atspi', '2.0')
@@ -66,6 +68,8 @@ def _ask_accessibility_bus():
     for app_index in range(desktop.get_child_count()):
         try:
             app = desktop.get_child_at_index(app_index)
+            if app and app.get_process_id() == os.getppid():
+                continue
             for index in range(app.get_child_count() if app else 0):
                 window = app.get_child_at_index(index)
                 if window and window.get_state_set().contains(Atspi.StateType.ACTIVE):
