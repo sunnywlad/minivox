@@ -173,7 +173,8 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
   depuis la dictée, rien n'est effacé : le texte corrigé est copié.
   [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
   tourne dans [llama.cpp](https://github.com/ggml-org/llama.cpp) le temps d'un
-  texte : 3 à 10 s et 850 Mo, rendus ensuite.
+  texte : 5 à 10 s et 850 Mo, rendus ensuite. Sa consigne, toujours la même,
+  prenait 5 s de plus à lire : l'état qu'elle laisse est gardé sur disque (44 Mo).
 - **Grammaire**, aussi sur F8 : [Grammalecte](https://grammalecte.net) relit après
   le petit modèle, en une demi-seconde. Une dictée se trompe de lettres plus que
   de sons : seules les corrections qui se prononcent pareil sont gardées (« les
@@ -185,7 +186,10 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
   règle, toutes, sans rien toucher d'autre dans 160 dictées réelles.
 - **Pauses** : après 2 s de silence, la phrase est fermée avec le signe que le
   modèle propose. Si elle continue, il est repris. Sur 13 pauses rejouées, 10
-  signes sont restés et 3 ont été repris, dont un faux point.
+  signes sont restés et 3 ont été repris, dont un faux point. Un bruit de fond
+  peut passer pour de la parole : 2 s de son sans aucun mot valent donc une pause.
+  Un filtre de silence plus strict a été essayé puis écarté : le moteur entendait
+  alors mal les mots voisins.
 - **Micro endormi** : Linux met le micro en veille au repos et perd environ une
   demi-seconde de son au réveil. La pastille montre un point jaune, puis des
   barres qui suivent la voix quand le son arrive.

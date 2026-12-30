@@ -28,15 +28,16 @@ On a 2019 laptop (Intel i5-10210U, 8 GB of RAM, no graphics card):
 
 ## Install
 
-Linux, x86-64, Python 3.11 or later:
+Linux, x86-64, Python 3.11 or later. On Debian or Ubuntu:
 
 ```bash
+sudo apt install gcc python3-dev python3-venv libportaudio2
 git clone https://github.com/sunnywlad/minivox
 cd minivox
 ./install.sh
 ```
 
-Add `--with-correction` for the correction key (690 MB more). The script tells you if something
+Add `--with-correction` for the correction key (740 MB more). The script tells you if something
 is missing, such as [dotool](https://git.sr.ht/~geb/dotool), which does the typing.
 
 ## Use

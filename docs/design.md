@@ -167,7 +167,8 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
   clicked since the dictation, nothing is erased: the corrected text is copied.
   [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
   runs in [llama.cpp](https://github.com/ggml-org/llama.cpp) for one text at a
-  time: 3 to 10 s and 850 MB, given back afterwards.
+  time: 5 to 10 s and 850 MB, given back afterwards. Its instructions, the same
+  every time, took 5 s more to read: the state they leave is kept on disk (44 MB).
 - **Grammar**, also on F8: [Grammalecte](https://grammalecte.net) reads the text
   after the small model, in half a second. Dictation gets letters wrong more than
   sounds, so only corrections that sound the same are kept ("les thé" becomes
@@ -179,7 +180,9 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
   touched nothing else in 160 real dictations.
 - **Pauses**: after 2 s of silence the sentence is closed with the mark the model
   proposes. If it goes on, the mark is taken back. Over 13 replayed pauses, 10
-  marks stayed and 3 were taken back, one false full stop among them.
+  marks stayed and 3 were taken back, one false full stop among them. Room noise
+  can pass for speech, so 2 s of sound without a word is a pause too. A stricter
+  silence filter was tried and dropped: the engine then misheard nearby words.
 - **Sleeping microphone**: Linux suspends an idle microphone and loses about
   half a second of sound waking it up. The pill shows a yellow dot, then bars
   that follow the voice once sound arrives.

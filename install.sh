@@ -3,7 +3,7 @@
 # model and an entry in the applications menu. Nothing needs root.
 #
 #   ./install.sh                     about 330 MB on disk
-#   ./install.sh --with-correction   + 690 MB: the models behind the F8 key
+#   ./install.sh --with-correction   + 740 MB: the models behind the F8 key
 set -eu
 cd "$(dirname "$0")"
 

@@ -28,15 +28,16 @@ Sur un portable de 2019 (Intel i5-10210U, 8 Go de mémoire, sans carte graphique
 
 ## Installer
 
-Linux, x86-64, Python 3.11 ou plus récent :
+Linux, x86-64, Python 3.11 ou plus récent. Sous Debian ou Ubuntu :
 
 ```bash
+sudo apt install gcc python3-dev python3-venv libportaudio2
 git clone https://github.com/sunnywlad/minivox
 cd minivox
 ./install.sh
 ```
 
-Ajoutez `--with-correction` pour la touche de correction (690 Mo de plus). Le script signale ce qui
+Ajoutez `--with-correction` pour la touche de correction (740 Mo de plus). Le script signale ce qui
 manque, comme [dotool](https://git.sr.ht/~geb/dotool), qui tape le texte.
 
 ## Utiliser
