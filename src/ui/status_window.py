@@ -107,6 +107,11 @@ class StatusWindow(BaseWindow):
             if listening:
                 self.show()
 
+        elif status.startswith('note:'):
+            self.icon_label.setPixmap(self.pencil_pixmap)
+            self.status_label.setText(status[len('note:'):])
+            self.show()
+
         if status in ('idle', 'error', 'cancel'):
             self.close()
 

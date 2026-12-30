@@ -165,6 +165,30 @@ redémarrage ; Parakeet lit `hotwords.txt` au démarrage et ignore les
 corrections. 171 termes ont été essayés sans ralentissement. Évitez les termes
 qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
 
+#### Dicter la mise en forme, retrouver et nettoyer un texte
+
+- **Commandes parlées** : « ouvre / ferme les guillemets », « ouvre / ferme la
+  parenthèse », « point d'interrogation », « point d'exclamation ». Avec
+  `newline_key`, aussi « à la ligne » et « nouveau paragraphe ». Attention :
+  beaucoup de terminaux lisent `shift+enter` comme Entrée, qui envoie le message.
+- **Textes types** : une ligne `phrase dite = texte tapé` par texte dans
+  `snippets.txt` (ignoré par git), relu à chaque dictée.
+- **Mots doublés** : « dans une une page » perd son doublon (petits mots
+  seulement). Rejouées sur 1 010 dictées réelles, ces règles en ont modifié 10,
+  toutes à raison.
+- **Dictées récentes** : le menu de l'icône recopie l'une des dix dernières,
+  gardées en mémoire vive seulement.
+- **Nettoyage à la demande** : `cleanup_key` ou le menu relit la dernière dictée
+  avec un petit modèle local et copie le résultat, à coller. Il faut
+  `llama-server` ([llama.cpp](https://github.com/ggml-org/llama.cpp)) et
+  [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
+  (630 Mo). Comptez une dizaine de secondes et 850 Mo pendant ce temps, rendus
+  ensuite. Il ponctue et retire les faux départs ; il lui arrive de perdre un
+  mot, relisez.
+- **Micro endormi** : Linux met le micro en veille au repos et perd environ une
+  demi-seconde de son au réveil. La fenêtre affiche « Wait... », puis
+  « Listening... » quand le son arrive.
+
 #### Nouvelles options
 
 | Option | Rôle | Valeur retenue |
@@ -174,6 +198,9 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
 | `local.parakeet_hotwords_file` | vocabulaire à favoriser ; vide = pas de biais | `hotwords.txt` |
 | `local.parakeet_hotwords_score` | force du biais | `2.0` |
 | `local.best_of` | candidats par repli de température (Whisper) | `1` |
+| `post.spoken_commands` / `newline_key` / `snippets_file` | commandes parlées, touche du saut de ligne, textes types | `true` / vide / `snippets.txt` |
+| `post.cleanup_key` / `cleanup_server` / `cleanup_model` | nettoyage à la demande | vides |
+| `recording.save_dictations_dir` | garde son et texte des dictées, pour un banc de mesure ; vide = rien n'est gardé | vide |
 | `recording.max_buffer_seconds` | plafond du buffer glissant | `20` |
 | `recording.min_chunk_seconds` / `buffer_trimming_seconds` | cadence et découpe, réglées pour Parakeet | `2.0` / `10` |
 
@@ -185,7 +212,7 @@ Avec `engine: whisper`, revenez à `min_chunk_seconds: 3.0`,
 - Un doublon occasionnel aux jonctions entre fenêtres, surtout en début de
   session.
 - Les noms composés collés sortent parfois en deux mots (« Whisper Writer »).
-- `scripts/test_streaming_asr.py` teste la mécanique (16 vérifications), pas la
+- `scripts/test_streaming_asr.py` teste la mécanique (21 vérifications), pas la
   qualité de transcription.
 - Le micro peut se bloquer (flux arrêté, ou signal mort). Les journaux
   `Audio stall` et `level` de l'application et la sonde de `debug-tools/`
@@ -326,6 +353,28 @@ TinyASR both apply from the next dictation on, without a restart; Parakeet reads
 `hotwords.txt` at startup and ignores corrections. 171 terms were tried with no
 slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
 
+#### Dictating layout, finding a text again, cleaning it
+
+- **Spoken commands** (French): "ouvre / ferme les guillemets", "ouvre / ferme
+  la parenthèse", "point d'interrogation", "point d'exclamation". With
+  `newline_key` set, also "à la ligne" and "nouveau paragraphe". Beware: many
+  terminals read `shift+enter` as Enter, which sends the message.
+- **Snippets**: one `spoken phrase = typed text` line each in `snippets.txt`
+  (git-ignored), re-read at each dictation.
+- **Doubled words**: "dans une une page" loses its double (small words only).
+  Replayed over 1,010 real dictations, these rules changed 10, all rightly.
+- **Recent dictations**: the tray menu copies any of the last ten, kept in
+  memory only.
+- **Cleaning on demand**: `cleanup_key` or the menu runs the last dictation
+  through a small local model and copies the result, ready to paste. It needs
+  `llama-server` ([llama.cpp](https://github.com/ggml-org/llama.cpp)) and
+  [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
+  (630 MB). Allow some ten seconds and 850 MB meanwhile, given back afterwards.
+  It punctuates and drops false starts; it can lose a word, so read it over.
+- **Sleeping microphone**: Linux suspends an idle microphone and loses about
+  half a second of sound waking it up. The window shows "Wait...", then
+  "Listening..." once sound arrives.
+
 #### New options
 
 | Option | Purpose | Chosen value |
@@ -335,6 +384,9 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
 | `local.parakeet_hotwords_file` | vocabulary to favour; empty = no bias | `hotwords.txt` |
 | `local.parakeet_hotwords_score` | bias strength | `2.0` |
 | `local.best_of` | candidates per temperature fallback (Whisper) | `1` |
+| `post.spoken_commands` / `newline_key` / `snippets_file` | spoken commands, line break key, snippets | `true` / empty / `snippets.txt` |
+| `post.cleanup_key` / `cleanup_server` / `cleanup_model` | cleaning on demand | empty |
+| `recording.save_dictations_dir` | keeps the sound and text of dictations, for a benchmark; empty = nothing is kept | empty |
 | `recording.max_buffer_seconds` | rolling buffer ceiling | `20` |
 | `recording.min_chunk_seconds` / `buffer_trimming_seconds` | cadence and trimming, tuned for Parakeet | `2.0` / `10` |
 
@@ -345,7 +397,7 @@ With `engine: whisper`, go back to `min_chunk_seconds: 3.0`,
 
 - An occasional duplicate at window joins, mostly at session start.
 - Glued compound names sometimes come out as two words ("Whisper Writer").
-- `scripts/test_streaming_asr.py` checks the mechanics (16 checks), not
+- `scripts/test_streaming_asr.py` checks the mechanics (21 checks), not
   transcription quality.
 - The microphone can lock up (stream stopped, or dead signal). The app's
   `Audio stall` and `level` log lines and the probe in `debug-tools/` tell the

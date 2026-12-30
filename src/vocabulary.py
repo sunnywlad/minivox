@@ -15,11 +15,11 @@ def _bare(word):
     return ''.join(ch for ch in word.lower() if ch.isalnum())
 
 
-def _key(phrase):
+def phrase_key(phrase):
     return tuple(_bare(word) for word in phrase.split())
 
 
-def _read_lines(path):
+def read_lines(path):
     if not path or not os.path.isfile(path):
         return []
     with open(path, encoding='utf-8') as f:
@@ -28,7 +28,7 @@ def _read_lines(path):
 
 def _append_line(path, line):
     """Add ``line`` unless the file already holds it."""
-    if line in _read_lines(path):
+    if line in read_lines(path):
         return
     ends_open = False
     if os.path.isfile(path) and os.path.getsize(path):
@@ -52,16 +52,16 @@ class Vocabulary:
 
     def __init__(self, terms=(), corrections=()):
         self.terms = [term.split(' :')[0].strip() for term in terms]
-        self._spellings = {_key(term): term for term in self.terms}
+        self._spellings = {phrase_key(term): term for term in self.terms}
         for line in corrections:
             heard, equals, written = line.partition('=')
-            if equals and _key(heard) and written.strip():
-                self._spellings[_key(heard)] = written.strip()
+            if equals and phrase_key(heard) and written.strip():
+                self._spellings[phrase_key(heard)] = written.strip()
         self._longest = max(map(len, self._spellings), default=0)
 
     @classmethod
     def from_files(cls, terms_path, corrections_path):
-        return cls(_read_lines(terms_path), _read_lines(corrections_path))
+        return cls(read_lines(terms_path), read_lines(corrections_path))
 
     def respell(self, words):
         """Spell every known phrase in ``words``, a list of (start, end, text)."""

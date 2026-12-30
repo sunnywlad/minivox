@@ -1061,6 +1061,68 @@ def test_fragment_spacing_is_left_to_the_model(config_manager, streaming_asr):
     print(f'  ok  fragments concatenate verbatim: {typed!r}')
 
 
+def test_spoken_commands():
+    """Commands and snippets survive any cut between fragments."""
+    from spoken_text import LINES, MARKS, SpokenText
+    phrases = {**MARKS, **LINES, 'ma signature': ' W. B.'}
+    cases = [
+        ("J'avais dit. Ouvre les guillemets je fais et rien. Ferme les guillemets. Pour",
+         "J'avais dit « je fais et rien ». Pour"),
+        ("C'est vrai. Point d'interrogation, oui", "C'est vrai ? Oui"),
+        ('Bonjour. À la ligne. je continue à la maison',
+         'Bonjour.\nJe continue à la maison'),
+        ('un mot ouvre la parenthèse entre nous ferme la parenthèse. Fin',
+         'un mot (entre nous). Fin'),
+        ('Cordialement, ma signature.', 'Cordialement, W. B.'),
+        ('dans une Une page, et nous nous voyons avec. Avec toi',
+         'dans une page, et nous nous voyons avec. Avec toi'),
+        ('version 3.5, puis index.md. Il ferme la porte',
+         'version 3.5, puis index.md. Il ferme la porte'),
+    ]
+    for spoken, typed in cases:
+        for cut in range(len(spoken)):
+            if cut and spoken[cut] not in ' .':
+                continue
+            if spoken[cut] == '.' and spoken[cut + 1:cut + 2].strip():
+                continue  # inside "3.5", never a word boundary
+            if cut and spoken[cut - 1] in '.,':
+                continue  # the loop types a mark along with the next word
+            text = SpokenText(phrases)
+            got = text.feed(spoken[:cut]) + text.feed(spoken[cut:]) + text.release()
+            assert got == typed, f'cut at {cut}: {got!r}, want {typed!r}'
+
+    text = SpokenText(phrases)
+    assert text.feed(' il ferme') == ' il' and text.holding
+    assert text.release() == ' ferme' and not text.holding
+    print('  ok  spoken commands, snippets and doubled words, however cut')
+
+
+def test_dictation_history():
+    from dictation_history import DictationHistory
+    history = DictationHistory(limit=2)
+    assert not history.end() and history.last == ''
+    for fragments in (['un ', 'deux '], ['trois '], ['quatre ']):
+        for fragment in fragments:
+            history.add(fragment)
+        assert history.end()
+    assert history.entries == ['quatre', 'trois'] and history.last == 'quatre'
+    print('  ok  the last dictations are kept, newest first')
+
+
+def test_a_line_break_is_a_key(config_manager):
+    """dotool reads one command per line: a raw break would be a command."""
+    import io
+    from input_simulation import InputSimulator
+    config_manager.set_config_value('ctrl+j', 'post_processing', 'newline_key')
+    simulator = InputSimulator.__new__(InputSimulator)
+    simulator.input_method, simulator._dotool_done_at = 'dotool', 0.0
+    simulator.dotool_process = types.SimpleNamespace(stdin=io.StringIO())
+    simulator.typewrite('un\n\nkey enter')
+    commands = simulator.dotool_process.stdin.getvalue().splitlines()[1:]
+    assert commands == ['type un', 'key ctrl+j', 'key ctrl+j', 'type key enter'], commands
+    print('  ok  a line break presses the chosen key')
+
+
 def test_nothing_is_skipped_when_the_microphone_wakes_up_late(config_manager,
                                                               streaming_asr):
     """Speech from the very first frame: only a prompt microphone may skip some."""
@@ -1240,6 +1302,9 @@ def main():
         ('re-decoding neither doubles words nor loses marks',
          lambda: test_redecoding_neither_doubles_words_nor_loses_marks(real_vendor)),
         ('vocabulary', test_vocabulary),
+        ('spoken commands', test_spoken_commands),
+        ('dictation history', test_dictation_history),
+        ('a line break is a key', lambda: test_a_line_break_is_a_key(config_manager)),
         ('nothing is skipped when the microphone wakes up late',
          lambda: test_nothing_is_skipped_when_the_microphone_wakes_up_late(
              config_manager, streaming_asr)),

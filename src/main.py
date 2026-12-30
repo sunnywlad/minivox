@@ -4,13 +4,15 @@ import threading
 import time
 from audioplayer import AudioPlayer
 from pynput.keyboard import Controller
-from PyQt5.QtCore import QObject, QProcess, QTimer
+from PyQt5.QtCore import QObject, QProcess, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
 
+from dictation_history import DictationHistory, copy_to_clipboard
 from key_listener import KeyListener
 from result_thread import ResultThread
 from streaming_asr import StreamingASRThread
+from text_cleaner import CleaningError, clean
 from ui.add_word_dialog import AddWordDialog
 from ui.main_window import MainWindow
 from ui.settings_window import SettingsWindow
@@ -20,7 +22,31 @@ from input_simulation import InputSimulator
 from utils import ConfigManager
 
 
+NOTE_SECONDS = 4
+HISTORY_LABEL_CHARS = 60
+
+
+class CleanupThread(QThread):
+    """Runs the cleanup model away from the interface."""
+
+    done = pyqtSignal(str)
+    failed = pyqtSignal(str)
+
+    def __init__(self, text, server_path, model_path):
+        super().__init__()
+        self._arguments = (text, server_path, model_path)
+
+    def run(self):
+        try:
+            self.done.emit(clean(*self._arguments))
+        except CleaningError as error:
+            self.failed.emit(str(error))
+
+
 class WhisperWriterApp(QObject):
+    # Keys are heard on another thread; the signal brings the request here.
+    cleanupRequested = pyqtSignal()
+
     def __init__(self):
         """
         Initialize the application, opening settings window if no configuration file is found.
@@ -50,6 +76,10 @@ class WhisperWriterApp(QObject):
         self.key_listener = KeyListener()
         self.key_listener.add_callback("on_activate", self.on_activation)
         self.key_listener.add_callback("on_deactivate", self.on_deactivation)
+        self.key_listener.add_callback("on_cleanup", self.cleanupRequested.emit)
+        self.cleanupRequested.connect(self.clean_last_dictation)
+        self.history = DictationHistory()
+        self.cleanup_thread = None
 
         model_options = ConfigManager.get_config_section('model_options')
         model_path = model_options.get('local', {}).get('model_path')
@@ -91,12 +121,66 @@ class WhisperWriterApp(QObject):
         add_word_action.triggered.connect(self.add_word_dialog.show)
         tray_menu.addAction(add_word_action)
 
+        self.history_menu = tray_menu.addMenu('Copy a Recent Dictation')
+        self.history_menu.setEnabled(False)
+
+        if ConfigManager.get_config_value('post_processing', 'cleanup_model'):
+            cleanup_action = QAction('Clean the Last Dictation', self.app)
+            cleanup_action.triggered.connect(self.clean_last_dictation)
+            tray_menu.addAction(cleanup_action)
+
         exit_action = QAction('Exit', self.app)
         exit_action.triggered.connect(self.exit_app)
         tray_menu.addAction(exit_action)
 
         self.tray_icon.setContextMenu(tray_menu)
         self.tray_icon.show()
+
+    def remember_dictation(self):
+        """Close the current dictation and list it in the tray menu."""
+        if not self.history.end():
+            return
+        self.history_menu.clear()
+        for text in self.history.entries:
+            label = text if len(text) <= HISTORY_LABEL_CHARS else text[:HISTORY_LABEL_CHARS] + '…'
+            action = self.history_menu.addAction(label.replace('&', '&&').replace('\n', ' '))
+            action.triggered.connect(
+                lambda _checked, text=text: copy_to_clipboard(text, self.app.clipboard()))
+        self.history_menu.setEnabled(True)
+
+    def show_note(self, note, seconds=None):
+        """Say something in the status window, unless a dictation is using it."""
+        ConfigManager.console_print(note)
+        if (ConfigManager.get_config_value('misc', 'hide_status_window')
+                or (self.result_thread and self.result_thread.isRunning())):
+            return
+        self.status_window.updateStatus(f'note:{note}')
+        if seconds:
+            QTimer.singleShot(int(seconds * 1000), self._close_note)
+
+    def _close_note(self):
+        if not (self.result_thread and self.result_thread.isRunning()):
+            self.status_window.updateStatus('idle')
+
+    def clean_last_dictation(self):
+        """Copy a cleaned version of the last dictation, ready to paste."""
+        if self.cleanup_thread and self.cleanup_thread.isRunning():
+            return
+        if not self.history.last:
+            self.show_note('Nothing to clean', NOTE_SECONDS)
+            return
+        options = ConfigManager.get_config_section('post_processing')
+        self.cleanup_thread = CleanupThread(
+            self.history.last, options.get('cleanup_server'), options.get('cleanup_model'))
+        self.cleanup_thread.done.connect(self.on_cleaned)
+        self.cleanup_thread.failed.connect(
+            lambda reason: self.show_note(f'Not cleaned: {reason}', NOTE_SECONDS))
+        self.show_note('Cleaning...')
+        self.cleanup_thread.start()
+
+    def on_cleaned(self, text):
+        copy_to_clipboard(text, self.app.clipboard())
+        self.show_note('Cleaned, ready to paste', NOTE_SECONDS)
 
     def cleanup(self):
         if self.result_thread and self.result_thread.isRunning():
@@ -215,6 +299,7 @@ class WhisperWriterApp(QObject):
 
     def on_streaming_finished(self):
         """Play the completion sound after the status card closes and queued typing finishes."""
+        self.remember_dictation()
         QApplication.processEvents()
         delay_ms = int(self.input_simulator.remaining_typing_seconds() * 1000)
 
@@ -233,11 +318,13 @@ class WhisperWriterApp(QObject):
         When the transcription is complete, type the result and start listening for the activation key again.
         """
         self.input_simulator.typewrite(result)
+        self.history.add(result)
 
         if isinstance(self.result_thread, StreamingASRThread):
             # Mid-stream chunks stay silent; on_streaming_finished plays once after drain.
             return
 
+        self.remember_dictation()
         self._play_completion_sound()
 
         if ConfigManager.get_config_value('recording_options', 'recording_mode') == 'continuous':

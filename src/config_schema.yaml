@@ -218,6 +218,30 @@ post_processing:
     value: false
     type: bool
     description: "Set to true to convert the transcribed text to lowercase."
+  spoken_commands:
+    value: true
+    type: bool
+    description: "Streaming mode only. French spoken commands: 'ouvre / ferme les guillemets', 'ouvre / ferme la parenthèse', 'point d'interrogation', 'point d'exclamation'; with newline_key set, 'à la ligne' and 'nouveau paragraphe'."
+  newline_key:
+    value: null
+    type: str
+    description: "dotool only. Key pressed by 'à la ligne', such as shift+enter or ctrl+j. Empty = the command is off. Beware: many terminals read shift+enter as Enter, which sends the message."
+  cleanup_key:
+    value: null
+    type: str
+    description: "Key that cleans the last dictation with a small local language model and copies the result, ready to paste. Empty = no key; the tray menu does it too once the two paths below are set."
+  cleanup_server:
+    value: null
+    type: str
+    description: "Path to llama.cpp's llama-server program, used to clean a dictation."
+  cleanup_model:
+    value: null
+    type: str
+    description: "Path to the cleanup model (.gguf)."
+  snippets_file:
+    value: snippets.txt
+    type: str
+    description: "Streaming mode only. Text file of snippets, one 'spoken phrase = typed text' per line, re-read at each dictation."
   input_method:
     value: pynput
     type: str

@@ -39,6 +39,7 @@ from PyQt5.QtCore import QThread, QMutex, pyqtSignal
 
 from dictation_recorder import DictationRecorder
 from parakeet_asr import ParakeetASR, is_parakeet
+from spoken_text import SpokenText
 from tinyasr_asr import TinyASR, TinyModel
 from transcription import decode_temperatures
 from utils import ConfigManager
@@ -274,6 +275,7 @@ class StreamingASRThread(QThread):
         self._stop_producer = threading.Event()
         self._abort = threading.Event()
         self._producer = None
+        self._spoken = SpokenText({})  # set by run() from the settings
         self._recorder = None  # set by run() when dictations are kept on disk
 
         # Guarded by self.mutex.
@@ -366,6 +368,8 @@ class StreamingASRThread(QThread):
                 f'Streaming ASR ready ({type(asr).__name__}, language={language}, '
                 f'buffer trimming at {trimming_seconds}s).')
 
+            self._spoken = SpokenText.from_config(
+                ConfigManager.get_config_section('post_processing'))
             self._recorder = DictationRecorder.from_config(recording_options, SAMPLE_RATE)
             self._producer = threading.Thread(target=self._produce,
                                               name='ww-audio-producer',
@@ -484,6 +488,8 @@ class StreamingASRThread(QThread):
             if not decode_now:
                 if producer_done:
                     break
+                if settled and self._spoken.holding:
+                    self._emit_confirmed(None, release=True)
                 # Backstop: the queue has drained, nothing is buffered locally,
                 # and no audio or text has moved for tail_flush_seconds. The
                 # settle pass has had its chance and the tail is still held.
@@ -699,7 +705,7 @@ class StreamingASRThread(QThread):
             traceback.print_exc()
             return (None, None, '')
 
-    def _emit_confirmed(self, confirmed, final=False):
+    def _emit_confirmed(self, confirmed, final=False, release=False):
         """Emit the text half of a (start, end, text) tuple, if there is any.
 
         Deliberately *not* ``post_process_transcription``. That function is
@@ -715,8 +721,14 @@ class StreamingASRThread(QThread):
         the session's first fragment is left-trimmed, and the configured
         trailing space is added once, after the final one, to separate this
         dictation from the next.
+
+        ``release`` types what SpokenText holds as the possible start of a
+        command: the speaker paused, so the command is not coming.
         """
         text = confirmed[2] if confirmed and len(confirmed) > 2 else ''
+        text = self._spoken.feed(text)
+        if final or release:
+            text += self._spoken.release()
         post_processing = ConfigManager.get_config_section('post_processing')
 
         if text and post_processing.get('remove_capitalization'):

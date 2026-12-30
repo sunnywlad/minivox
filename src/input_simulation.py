@@ -109,7 +109,13 @@ class InputSimulator:
         assert self.dotool_process and self.dotool_process.stdin
         delay = float(interval or 0.0)
         self.dotool_process.stdin.write(f"typedelay {delay * 1000}\n")
-        self.dotool_process.stdin.write(f"type {text}\n")
+        # A line break is a key of its own: dotool reads one command per line.
+        newline_key = ConfigManager.get_config_value('post_processing', 'newline_key') or 'enter'
+        for index, line in enumerate(text.split('\n')):
+            if index:
+                self.dotool_process.stdin.write(f"key {newline_key}\n")
+            if line:
+                self.dotool_process.stdin.write(f"type {line}\n")
         self.dotool_process.stdin.flush()
 
         # dotool types asynchronously from its stdin queue at typedelay per
