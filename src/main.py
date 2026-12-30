@@ -42,12 +42,12 @@ class CleanupThread(QThread):
 
     def __init__(self, text, options):
         super().__init__()
-        self._text = text
+        self.text = text
         self._options = options
 
     def run(self):
         try:
-            text = clean(self._text, self._options.get('cleanup_server'),
+            text = clean(self.text,self._options.get('cleanup_server'),
                          self._options.get('cleanup_model'))
             grammar_dir = self._options.get('grammar_dir')
             if grammar_dir and os.path.isdir(grammar_dir):
@@ -104,6 +104,7 @@ class MiniVoxApp(QObject):
         self.history = DictationHistory()
         self.cleanup_thread = None
         self.clean_when_done = False
+        self.late_correction = None  # what F8 found while the next dictation was running
         self.on_screen = ''  # the dictated text that surely ends at the cursor
         self.before_cleanup = None  # what F8 replaced there, to bring it back
 
@@ -213,18 +214,22 @@ class MiniVoxApp(QObject):
 
     def on_cleaned(self, text):
         """Put the corrected text in place, or in the clipboard if that is unsafe."""
-        if self.result_thread and self.result_thread.isRunning():
-            return  # a new dictation has begun
-        original = self.history.last
+        original = self.cleanup_thread.text
         if text == original:
             self.show_note(tr('Nothing to correct'), NOTE_SECONDS)
+        elif self.result_thread and self.result_thread.isRunning():
+            self.late_correction = text  # a new dictation has begun: wait for its end
         elif self.cursor.can_erase and self.on_screen.strip() == original:
             trailing = self.on_screen[len(self.on_screen.rstrip()):]
             self.replace_on_screen(text + trailing)
             self.show_note(tr('Corrected'), NOTE_SECONDS)
         else:
-            copy_to_clipboard(text, self.app.clipboard())
-            self.show_note(tr('Corrected, ready to paste'), NOTE_SECONDS)
+            self.offer_to_paste(text)
+
+    def offer_to_paste(self, text):
+        """Hand over a corrected text that cannot be put in place."""
+        copy_to_clipboard(text, self.app.clipboard())
+        self.show_note(tr('Corrected, ready to paste'), NOTE_SECONDS)
 
     def replace_on_screen(self, text):
         """Rewrite the dictated text that ends at the cursor."""
@@ -352,6 +357,10 @@ class MiniVoxApp(QObject):
     def on_streaming_finished(self):
         """Play the completion sound after the status card closes and queued typing finishes."""
         self.remember_dictation()
+        if self.late_correction:
+            self.result_thread.wait()  # the note shows only once it has ended
+            self.offer_to_paste(self.late_correction)
+            self.late_correction = None
         if self.clean_when_done:
             self.clean_when_done = False
             self.result_thread.wait()

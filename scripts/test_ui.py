@@ -9,6 +9,7 @@ clipboard, nor the keyboard of this computer are touched.
 import os
 import sys
 import tempfile
+import types
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
@@ -55,6 +56,7 @@ class _App(main.MiniVoxApp):
         self.history = DictationHistory()
         self.input_simulator = _Screen()
         self.clean_when_done = False
+        self.late_correction = None
         self.on_screen, self.before_cleanup = '', None
         self.notes = []
 
@@ -104,6 +106,25 @@ def test_correction_in_place(qt):
     app.cursor.user_acted()
     app.on_transcription_complete('\b\bdeux ')
     assert app.on_screen == 'deux '
+    app.history.end()
+
+    # The next dictation begins before the correction is ready: it is handed
+    # over at the end, and that dictation is left alone.
+    app.remember_dictation = app._play_completion_sound = lambda: None
+    app.input_simulator.remaining_typing_seconds = lambda: 0
+    app.dictate('Trois mais mais quatre')
+    app.clean_last_dictation()
+    app.dictate('La suite')
+    dictating = types.SimpleNamespace(isRunning=lambda: True, wait=lambda: None)
+    app.result_thread = dictating
+    before = app.input_simulator.text
+    app.cleanup_thread.wait()
+    app.app.processEvents()
+    assert not copied
+    app.on_streaming_finished()
+    assert copied == ['Trois mais quatre'] and app.input_simulator.text == before, copied
+    app.on_streaming_finished()
+    assert len(copied) == 1
     main.clean = text_cleaner.clean
 
 
