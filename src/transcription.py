@@ -2,17 +2,16 @@ import io
 import os
 import numpy as np
 import soundfile as sf
-from faster_whisper import WhisperModel
-from openai import OpenAI
 
 from parakeet_asr import ParakeetASR, create_parakeet_recognizer, is_parakeet
+from tinyasr_asr import TinyASR, TinyModel, create_tiny_model
 from utils import ConfigManager
 
 def create_local_model():
     """
     Create the local model named by model_options.local.engine: a faster-whisper
-    model ('whisper', the default) or a Parakeet recognizer ('parakeet'). Only
-    the chosen engine is loaded.
+    model ('whisper', the default), a Parakeet recognizer ('parakeet') or a
+    TinyASR model ('tinyasr'). Only the chosen engine is loaded.
     """
     ConfigManager.console_print('Creating local model...')
     local_model_options = ConfigManager.get_config_section('model_options')['local']
@@ -21,6 +20,12 @@ def create_local_model():
         ConfigManager.console_print('Local model created (Parakeet).')
         return model
 
+    if local_model_options.get('engine') == 'tinyasr':
+        model = create_tiny_model()
+        ConfigManager.console_print('Local model created (TinyASR).')
+        return model
+
+    from faster_whisper import WhisperModel  # imported here: 60+ MB the other engines never use
     compute_type = local_model_options['compute_type']
     model_path = local_model_options.get('model_path')
     cpu_threads = local_model_options.get('cpu_threads', 0) or 0
@@ -90,6 +95,8 @@ def transcribe_local(audio_data, local_model=None):
 
     if is_parakeet(local_model):
         return ParakeetASR(local_model).transcribe_text(audio_data_float)
+    if isinstance(local_model, TinyModel):
+        return TinyASR.from_config(local_model).transcribe_text(audio_data_float)
 
     response = local_model.transcribe(audio=audio_data_float,
                                       language=model_options['common']['language'],
@@ -109,6 +116,7 @@ def transcribe_api(audio_data):
     """
     Transcribe an audio file using the OpenAI API.
     """
+    from openai import OpenAI  # imported here: only the API mode needs it
     model_options = ConfigManager.get_config_section('model_options')
     client = OpenAI(
         api_key=os.getenv('OPENAI_API_KEY') or None,

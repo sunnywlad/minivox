@@ -134,5 +134,6 @@ dmypy.json
 # Local models and benchmark recordings
 models/
 bench*.wav
-# Personal hotword vocabulary
+# Personal vocabulary
 hotwords.txt
+corrections.txt

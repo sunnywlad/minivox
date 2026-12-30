@@ -38,6 +38,7 @@ import webrtcvad
 from PyQt5.QtCore import QThread, QMutex, pyqtSignal
 
 from parakeet_asr import ParakeetASR, is_parakeet
+from tinyasr_asr import TinyASR, TinyModel
 from transcription import decode_temperatures
 from utils import ConfigManager
 from vendor.whisper_online import FasterWhisperASR, HypothesisBuffer, OnlineASRProcessor
@@ -74,53 +75,100 @@ AUDIO_MAX_REOPENS = 3
 _END_OF_STREAM = object()
 
 
+_MARKS = '.,?!;:…'
+
+
 def _norm_word(word):
     """A word as LocalAgreement should compare it: case and punctuation ignored."""
     return ''.join(ch for ch in word.lower() if ch.isalnum())
 
 
-class NormalizedHypothesisBuffer(HypothesisBuffer):
-    """Upstream's HypothesisBuffer, comparing words case- and punctuation-blind.
+def _split_mark(text):
+    """``(' word', '.')`` from ``' word.'``: a word and its closing punctuation."""
+    core = text.rstrip(_MARKS + ' ')
+    return core, text[len(core):]
 
-    Upstream compares word strings exactly. Two decodes that hear the same word
-    but punctuate it differently ("une." at a window edge, "une" once the next
-    words are audible; "le" / "Le") then fail to agree, so LocalAgreement holds
-    the word back, and the n-gram check that drops re-decoded words fails too,
-    which types them twice ("une. une tokenomique", "le Le Wagon"). The logic
-    below is upstream's ``insert`` and ``flush`` with only the comparisons
-    normalised; the committed text is the newer decode's, punctuation included.
+
+def _count_already_committed(committed, new, last_time):
+    """How many leading words of ``new`` re-decode the ``committed`` ones.
+
+    Aligns the two texts (edit distance, any number of new words left over).
+    Between equally good cuts, the one closest to ``last_time`` wins.
     """
+    costs = list(range(len(new) + 1))
+    for i, (_, _, old) in enumerate(committed, 1):
+        previous, costs = costs, [i]
+        for j, (_, _, text) in enumerate(new, 1):
+            costs.append(min(previous[j - 1] + (_norm_word(old) != _norm_word(text)),
+                             previous[j] + 1, costs[j - 1] + 1))
+
+    def distance(cut):
+        return abs(new[cut - 1][1] - last_time) if cut else abs(new[0][0] - last_time)
+
+    return min(range(len(new) + 1), key=lambda cut: (costs[cut], distance(cut))) if new else 0
+
+
+class NormalizedHypothesisBuffer(HypothesisBuffer):
+    """Upstream's HypothesisBuffer, made robust to what re-decoding changes.
+
+    * Words are compared case- and punctuation-blind. Upstream compares strings,
+      so "une." at a window edge and "une" one pass later never agree.
+    * Words already typed are found by aligning the text, not by timestamp. A
+      decode can move a word across a pause (seen: "pendant" at 2.3 s, then at
+      4.3 s), which upstream takes for a new word and types twice.
+    * Punctuation closing the last typed word is held until the next word is
+      typed, because only then has the model heard what follows. Typed at once
+      it is often wrong; dropped, sentences run together.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._held_mark = ''
 
     def insert(self, new, offset):
         new = [(a + offset, b + offset, t) for a, b, t in new]
-        self.new = [(a, b, t) for a, b, t in new if a > self.last_commited_time - 0.1]
-
-        if len(self.new) >= 1:
-            a, b, t = self.new[0]
-            if abs(a - self.last_commited_time) < 1 and self.commited_in_buffer:
-                cn, nn = len(self.commited_in_buffer), len(self.new)
-                for i in range(1, min(min(cn, nn), 5) + 1):
-                    c = ' '.join(_norm_word(w[2]) for w in self.commited_in_buffer[-i:])
-                    tail = ' '.join(_norm_word(w[2]) for w in self.new[:i])
-                    if c == tail:
-                        del self.new[:i]
-                        break
+        if not self.commited_in_buffer:
+            self.new = [w for w in new if w[0] > self.last_commited_time - 0.1]
+            return
+        cut = _count_already_committed(self.commited_in_buffer, new, self.last_commited_time)
+        last_typed = self.commited_in_buffer[-1][2]
+        if 0 < cut < len(new) and _norm_word(new[cut - 1][2]) == _norm_word(last_typed):
+            self._held_mark = _split_mark(new[cut - 1][2])[1]
+        self.new = new[cut:]
 
     def flush(self):
         commit = []
         while self.new and self.buffer:
-            na, nb, nt = self.new[0]
-            if _norm_word(nt) != _norm_word(self.buffer[0][2]):
+            if _norm_word(self.new[0][2]) != _norm_word(self.buffer[0][2]):
                 break
-            commit.append((na, nb, nt))
-            self.last_commited_word = nt
-            self.last_commited_time = nb
+            commit.append(self.new.pop(0))
             self.buffer.pop(0)
-            self.new.pop(0)
         self.buffer = self.new
         self.new = []
-        self.commited_in_buffer.extend(commit)
+        if commit:
+            commit = self._with_held_mark(commit)
+            start, end, text = commit[-1]
+            text, self._held_mark = _split_mark(text)
+            commit[-1] = (start, end, text)
+            self.last_commited_word = text
+            self.last_commited_time = end
+            self.commited_in_buffer.extend(commit)
         return commit
+
+    def complete(self):
+        """The words still held back, led by the held punctuation."""
+        if self.buffer:
+            return self._with_held_mark(self.buffer)
+        end = self.last_commited_time
+        return [(end, end, self._held_mark)] if self._held_mark else []
+
+    def clear_pending(self):
+        self.buffer = []
+        self._held_mark = ''
+
+    def _with_held_mark(self, words):
+        start, end, text = words[0]
+        return [(start, end, self._held_mark + text)] + words[1:]
 
 
 class NormalizedOnlineASRProcessor(OnlineASRProcessor):
@@ -294,9 +342,12 @@ class StreamingASRThread(QThread):
 
             # Exactly one ASR object and one processor per session. The model
             # inside it is the one main.py loaded at startup: a faster-whisper
-            # model or a Parakeet recognizer, per model_options.local.engine.
+            # model, a Parakeet recognizer or a TinyASR model, per
+            # model_options.local.engine.
             if is_parakeet(self.local_model):
                 asr = ParakeetASR(self.local_model)
+            elif isinstance(self.local_model, TinyModel):
+                asr = TinyASR.from_config(self.local_model)
             else:
                 asr = InjectedFasterWhisperASR(
                     model=self.local_model,
@@ -552,8 +603,8 @@ class StreamingASRThread(QThread):
     def _enforce_buffer_cap(cls, online, max_samples):
         """Trim the rolling buffer once it exceeds ``max_samples``.
 
-        The cut lands at the end of the last confirmed word, never inside audio
-        whose words have not been typed yet. If the buffer holds no confirmed
+        The cut lands at the end of a confirmed word, never inside audio whose
+        words have not been typed yet. If the buffer holds no confirmed
         word at all, the pending hypothesis is forced out first so there is one
         to cut at. Only when even that is empty (nothing recognisable in the
         whole buffer) is the oldest audio dropped, keeping the newest half.
@@ -575,8 +626,12 @@ class StreamingASRThread(QThread):
                 or buffer_end - online.commited[-1][1] > max_seconds):
             forced = cls._force_flush_tail(online)
 
-        if online.commited and online.commited[-1][1] > offset:
-            cut_at = online.commited[-1][1]
+        typed_ends = [end for _, end, _ in online.commited if end > offset]
+        if typed_ends:
+            # Keep up to half a buffer of typed words as context: cut flush with
+            # the last one, the model restarts mid-sentence with a capital.
+            cut_at = next((end for end in typed_ends if buffer_end - end <= max_seconds / 2),
+                          typed_ends[-1])
         else:
             cut_at = buffer_end - max_seconds / 2
         online.chunk_at(cut_at)
@@ -620,18 +675,18 @@ class StreamingASRThread(QThread):
         Returns a ``(beg, end, text)`` tuple like ``process_iter``.
         """
         tb = getattr(online, 'transcript_buffer', None)
-        pending = list(getattr(tb, 'buffer', []) or []) if tb is not None else []
+        pending = list(tb.complete()) if tb is not None else []
         pending = StreamingASRThread._drop_recommitted_prefix(online.commited, pending)
         if not pending:
             if tb is not None:
-                tb.buffer = []
+                tb.clear_pending()
             return (None, None, '')
         try:
             online.commited.extend(pending)
             tb.commited_in_buffer.extend(pending)
             tb.last_commited_time = pending[-1][1]
             tb.last_commited_word = pending[-1][2]
-            tb.buffer = []
+            tb.clear_pending()
             return online.to_flush(pending)
         except Exception:
             traceback.print_exc()

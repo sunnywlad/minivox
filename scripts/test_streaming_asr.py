@@ -856,8 +856,8 @@ def test_buffer_cap_on_the_real_processor(config_manager, _stubbed_streaming_asr
         sep = ''
 
     def fresh(buffer_seconds):
-        online = real_vendor.OnlineASRProcessor(_Asr(), tokenizer=None,
-                                                buffer_trimming=('segment', 5))
+        online = module.NormalizedOnlineASRProcessor(_Asr(), tokenizer=None,
+                                                     buffer_trimming=('segment', 5))
         online.init()
         online.insert_audio_chunk(np.zeros(int(buffer_seconds * sr), dtype=np.float32))
         return online
@@ -876,14 +876,15 @@ def test_buffer_cap_on_the_real_processor(config_manager, _stubbed_streaming_asr
     assert online.buffer_time_offset == 10.0
     assert len(online.audio_buffer) == 10 * sr
 
-    # 2. Only pending words: they are forced out, then the cut lands after them.
+    # 2. Only pending words: they are forced out, then the cut lands on one of
+    # them, keeping up to half the ceiling (6 s) as context.
     online = fresh(20)
     online.transcript_buffer.buffer = [(14.0, 14.5, ' en'), (15.0, 16.0, ' attente')]
     forced = cap(online, max_samples)
     assert forced and forced[2] == ' en attente', f'unexpected forced {forced!r}'
     assert online.transcript_buffer.buffer == []
-    assert online.buffer_time_offset == 16.0
-    assert len(online.audio_buffer) == 4 * sr
+    assert online.buffer_time_offset == 14.5
+    assert len(online.audio_buffer) == 5.5 * sr
 
     # 3. Nothing recognised at all: keep the newest half of the ceiling.
     online = fresh(20)
@@ -933,6 +934,65 @@ def test_agreement_ignores_case_and_punctuation(config_manager, _stubbed_streami
     assert isinstance(online.transcript_buffer, module.NormalizedHypothesisBuffer), (
         'init() must install the normalised buffer')
     print('  ok  LocalAgreement ignores case/punctuation; no re-typed "une. une"')
+
+
+def test_redecoding_neither_doubles_words_nor_loses_marks(real_vendor):
+    """The three seams seen while replaying real dictation."""
+    module = _load_streaming_asr_against_real_vendor(real_vendor)
+
+    def typed(*passes):
+        buffer, out = module.NormalizedHypothesisBuffer(), []
+        for words in passes:
+            buffer.insert(words, 0)
+            out += buffer.flush()
+        return ''.join(t for *_, t in out), ''.join(t for *_, t in buffer.complete())
+
+    # A decode moves "pendant" across a pause, 2 s later than first dated.
+    early, late = (2.3, 2.7, ' pendant'), (4.3, 4.7, ' pendant')
+    une = (5.0, 5.1, ' une')
+    assert typed([early], [early], [late, une], [late, une]) == (' pendant une', '')
+
+    # The full stop is typed with the word that follows it, or at the end.
+    end, dot, more = (1.0, 1.4, ' fin'), (1.0, 1.4, ' fin.'), (2.0, 2.2, ' Et')
+    assert typed([dot], [dot]) == (' fin', '.')
+    assert typed([end], [end], [dot, more], [dot, more]) == (' fin. Et', '')
+    # Heard further, the sentence was going on after all: no stop.
+    assert typed([dot], [dot], [end, (2.0, 2.2, ' et')], [end, (2.0, 2.2, ' et')]) == (' fin et', '')
+    # A word really said twice is typed twice.
+    tres = [(1.0, 1.2, ' très'), (1.3, 1.5, ' très')]
+    assert typed(tres[:1], tres[:1], tres, tres) == (' très très', '')
+
+    print('  ok  no doubled word across a pause, marks typed with the next word')
+
+
+def test_vocabulary():
+    """Terms, corrections, and adding one from the tray."""
+    import tempfile
+    from vocabulary import Vocabulary, add_correction, add_term
+    vocabulary = Vocabulary(['Le Wagon', 'MRN :1.0', 'été'],
+                            ['readmi = readme', 'claude co = Claude Code', 'whisper writer = WhisperWriter', 'bad line'])
+    assert vocabulary.terms == ['Le Wagon', 'MRN', 'été']
+
+    def spell(*texts):
+        return ''.join(t for *_, t in vocabulary.respell([(i, i + 1, t) for i, t in enumerate(texts)]))
+
+    assert spell(' le', ' wagon,', ' mrn', ' «Readmi».', ' le') == ' Le Wagon, MRN «readme». le'
+    assert spell(' Whisper', ' writer.', ' claude', ' co') == ' WhisperWriter. Claude Code'
+    words = [(0, 1, ' le')]
+    assert Vocabulary().respell(words) == words
+
+    with tempfile.TemporaryDirectory() as folder:
+        terms, corrections = os.path.join(folder, 't.txt'), os.path.join(folder, 'c.txt')
+        with open(terms, 'w', encoding='utf-8') as f:
+            f.write('Alyra')  # no newline at the end
+        add_term(terms, ' Merion ')
+        add_term(terms, 'Merion')
+        add_correction(corrections, 'mérion', 'Merion')
+        with open(terms, encoding='utf-8') as f:
+            assert f.read() == 'Alyra\nMerion\n'
+        added = Vocabulary.from_files(terms, corrections)
+        assert added.respell([(0, 1, ' Mérion')]) == [(0, 1, ' Merion')]
+    print('  ok  vocabulary: terms, corrections, additions')
 
 
 def test_parakeet_word_timing_rules(config_manager, streaming_asr):
@@ -1123,6 +1183,9 @@ def main():
         ('LocalAgreement ignores case and punctuation',
          lambda: test_agreement_ignores_case_and_punctuation(
              config_manager, streaming_asr, real_vendor)),
+        ('re-decoding neither doubles words nor loses marks',
+         lambda: test_redecoding_neither_doubles_words_nor_loses_marks(real_vendor)),
+        ('vocabulary', test_vocabulary),
         ('Parakeet word timing rules',
          lambda: test_parakeet_word_timing_rules(config_manager, streaming_asr)),
         ('a stuck tail still flushes after a mid-session trim',

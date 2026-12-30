@@ -1,0 +1,33 @@
+--- a/src/context.rs
++++ b/src/context.rs
+@@ -17,7 +17,7 @@
+ pub const DEFAULT_CONTEXT_SCORE: f32 = 1.3;
+ 
+ /// Maximum number of extracted phrases kept in a context graph.
+-const MAX_PHRASES: usize = 32;
++const MAX_PHRASES: usize = 512;
+ 
+ #[derive(Clone, Debug)]
+ struct Node {
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -534,6 +534,19 @@
+     f.f.set_context(&sources, score);
+ }
+ 
++/// Context biasing from exact phrases, one per line, kept whole and unranked. NULL or empty clears biasing.
++///
++/// # Safety
++/// `f` is null or came from [`tinyasr_file_new`]; `phrases` is null or NUL-terminated UTF-8.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_file_set_phrases(f: *mut CFile, phrases: *const c_char, score: f32) {
++    let Some(f) = (unsafe { f.as_mut() }) else {
++        return;
++    };
++    let list: Vec<&str> = unsafe { text(phrases) }.lines().collect();
++    f.f.set_context_phrases(&list, score);
++}
++
+ /// Append `n` samples (16 kHz mono float) to the file transcription.
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn tinyasr_file_push(f: *mut CFile, pcm: *const f32, n: usize) {

@@ -40,10 +40,23 @@ model_options:
     engine:
       value: whisper
       type: str
-      description: "Local speech engine. 'whisper' uses faster-whisper with the model below. 'parakeet' uses NVIDIA Parakeet TDT 0.6B v3 (sherpa-onnx, int8): about three times faster than Whisper small on CPU, better French accuracy, but no initial_prompt support. Only the chosen engine is loaded."
+      description: "Local speech engine. 'whisper' uses faster-whisper with the model below. 'parakeet' uses NVIDIA Parakeet TDT 0.6B v3 (sherpa-onnx, int8): about three times faster than Whisper small on CPU, better French accuracy, but no initial_prompt support. 'tinyasr' uses Telegram's TinyASR (int4): faster still and about 150 MB of RAM, one language at a time. Only the chosen engine is loaded."
       options:
         - whisper
         - parakeet
+        - tinyasr
+    tinyasr_model_dir:
+      value: models/tinyasr-fr
+      type: str
+      description: "TinyASR only. Folder holding libtinyasr.so, model.tzf and silero_vad.onnx, as made by scripts/tinyasr/build.sh."
+    tinyasr_hotwords_score:
+      value: 2.0
+      type: float
+      description: "TinyASR only. Strength of the vocabulary bias. At 3.0 it starts inventing terms."
+    corrections_file:
+      value: corrections.txt
+      type: str
+      description: "TinyASR only. One 'heard = written' correction per line, applied to what is typed."
     parakeet_model_dir:
       value: models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
       type: str
@@ -51,7 +64,7 @@ model_options:
     parakeet_hotwords_file:
       value: hotwords.txt
       type: str
-      description: "Parakeet only. Plain-text vocabulary, one term per line (e.g. 'Claude Code'), biased at decode time: Parakeet's equivalent of initial_prompt. Needs tokenizer.json from huggingface.co/nvidia/parakeet-tdt-0.6b-v3 in the model folder. Empty = no biasing, faster greedy decoding."
+      description: "Parakeet and TinyASR. Plain-text vocabulary, one term per line (e.g. 'Claude Code'), biased at decode time: their equivalent of initial_prompt. Parakeet needs tokenizer.json from huggingface.co/nvidia/parakeet-tdt-0.6b-v3 in the model folder. Empty = no biasing, faster greedy decoding."
     parakeet_hotwords_score:
       value: 2.0
       type: float

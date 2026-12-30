@@ -38,6 +38,27 @@ WINDOW_EDGE_SECONDS = 0.3
 _PUNCTUATION = '.,?!;:…'
 
 
+def strip_edge_punctuation(words, window_seconds, last_mark_at=None):
+    """Drop the last word's punctuation when it sits at the window edge.
+
+    There it is the model reacting to the audio stopping, not the speaker ending
+    a sentence. ``last_mark_at`` is when the mark itself was emitted, if known.
+    """
+    edge = window_seconds - WINDOW_EDGE_SECONDS
+    if words and (words[-1][1] >= edge or (last_mark_at or 0) >= edge):
+        start, end, text = words[-1]
+        words = words[:-1] + [(start, end, text.rstrip(_PUNCTUATION + ' '))]
+    return words
+
+
+class SentenceEnds:
+    """Sentence ends stand in for the segments these backends do not have."""
+
+    def segments_end_ts(self, result):
+        return [end for _, end, word in self.ts_words(result)
+                if word.rstrip()[-1:] in '.?!']
+
+
 def create_parakeet_recognizer():
     """Load the sherpa-onnx recognizer described by model_options.local."""
     import sherpa_onnx
@@ -111,7 +132,7 @@ def is_parakeet(model):
     return type(model).__module__.startswith('sherpa_onnx')
 
 
-class ParakeetASR:
+class ParakeetASR(SentenceEnds):
     """Parakeet behind the backend interface OnlineASRProcessor expects."""
 
     # Words carry their own leading space, exactly like faster-whisper's.
@@ -176,15 +197,7 @@ class ParakeetASR:
             words[-1][2] += piece
             words[-1][1] = start + duration
 
-        # The last word's punctuation is dropped when either the word or the
-        # punctuation itself sits at the window edge: that is the model
-        # reacting to the audio stopping, not the speaker ending a sentence.
-        edge = self._window_seconds - WINDOW_EDGE_SECONDS
-        if words and (words[-1][1] >= edge or (words[-1][3] or 0) >= edge):
-            words[-1][2] = words[-1][2].rstrip(_PUNCTUATION + ' ')
-        return [tuple(w[:3]) for w in words if any(ch.isalnum() for ch in w[2])]
-
-    def segments_end_ts(self, result):
-        """A transducer has no segments; sentence ends stand in for them."""
-        return [end for _, end, word in self.ts_words(result)
-                if word.rstrip()[-1:] in '.?!']
+        last_mark_at = words[-1][3] if words else None
+        return strip_edge_punctuation(
+            [tuple(w[:3]) for w in words if any(ch.isalnum() for ch in w[2])],
+            self._window_seconds, last_mark_at)
