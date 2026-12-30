@@ -374,6 +374,7 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
 - **Sleeping microphone**: Linux suspends an idle microphone and loses about
   half a second of sound waking it up. The window shows "Wait...", then
   "Listening..." once sound arrives.
+
 #### Benchmark on your own dictations
 
 Set `recording_options.save_dictations_dir` to keep each dictation as

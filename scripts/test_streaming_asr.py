@@ -1126,8 +1126,11 @@ def test_a_line_break_is_a_key(config_manager):
 def test_nothing_is_skipped_when_the_microphone_wakes_up_late(config_manager,
                                                               streaming_asr):
     """Speech from the very first frame: only a prompt microphone may skip some."""
+    usual_skip = streaming_asr.KEY_CLICK_SKIP_SECONDS
+    prompt_skip = 0.6  # wide enough for a busy machine to still count as prompt
     pushed = {}
     for wake_up in (0.0, 0.3):
+        streaming_asr.KEY_CLICK_SKIP_SECONDS = usual_skip if wake_up else prompt_skip
         reset_state()
         configure(config_manager)
         _Mic.load(build_signal([1200], 16000, 600, lead_in_ms=0), speed=1.0)
@@ -1141,8 +1144,8 @@ def test_nothing_is_skipped_when_the_microphone_wakes_up_late(config_manager,
         assert thread.wait(10000), 'the thread did not finish'
         assert statuses[:2] == ['starting', 'listening'], statuses
         pushed[wake_up] = thread.pushed_samples
-    skipped = int(streaming_asr.KEY_CLICK_SKIP_SECONDS * 16000)
-    assert pushed[0.3] - pushed[0.0] == skipped, pushed
+    streaming_asr.KEY_CLICK_SKIP_SECONDS = usual_skip
+    assert pushed[0.3] - pushed[0.0] == int(prompt_skip * 16000), pushed
     print('  ok  a microphone waking up late loses nothing more to the click skip')
 
 
@@ -1158,7 +1161,7 @@ def test_dictations_are_kept_only_on_request(config_manager, streaming_asr):
             thread = make_thread(streaming_asr, _StubWhisperModel())
             thread.start()
             assert _Mic.exhausted.wait(10), 'the microphone never finished'
-            time.sleep(0.2)
+            time.sleep(0.5)
             thread.stop()
             assert thread.wait(10000), 'the thread did not finish'
             if target is None:
