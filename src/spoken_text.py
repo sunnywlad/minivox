@@ -16,7 +16,10 @@ MARKS = {
     'ferme les guillemets': ' »', 'fermez les guillemets': ' »',
     'fermer les guillemets': ' »',
     'ouvre la parenthèse': ' (', 'ouvrez la parenthèse': ' (',
+    'ouvre une parenthèse': ' (', 'ouvrez une parenthèse': ' (',
+    'ouvre parenthèse': ' (', 'ouvrir la parenthèse': ' (',
     'ferme la parenthèse': ')', 'fermez la parenthèse': ')',
+    'ferme parenthèse': ')', 'fermer la parenthèse': ')',
     "point d'interrogation": ' ?', "point d'exclamation": ' !',
 }
 LINES = {'à la ligne': '\n', 'nouvelle ligne': '\n', 'nouveau paragraphe': '\n\n'}
