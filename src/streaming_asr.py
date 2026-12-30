@@ -46,6 +46,7 @@ from transcription import decode_temperatures
 from typed_text import CursorGuard, as_new_sentence, retype
 from utils import ConfigManager
 from vendor.whisper_online import FasterWhisperASR, HypothesisBuffer, OnlineASRProcessor
+from vocabulary import PUNCTUATION, bare_word
 
 # Whisper is trained on 16 kHz mono audio and whisper_streaming hard-codes that
 # rate. The streaming path therefore ignores recording_options.sample_rate.
@@ -98,24 +99,20 @@ LEVEL_EVERY_FRAMES = 3
 _END_OF_STREAM = object()
 
 
-_MARKS = '.,?!;:…'
+def _level_db(samples):
+    """The level of 16-bit samples in dBFS, about -90 for silence or nothing."""
+    rms = float(np.sqrt(np.mean(np.square(samples.astype(np.float32))))) if len(samples) else 0.0
+    return 20 * np.log10(max(rms, 1.0) / 32768.0)
 
 
 def _loudness(frame):
     """How loud a frame is, from 0 to 1."""
-    rms = float(np.sqrt(np.mean(np.square(frame.astype(np.float32)))))
-    level_db = 20 * np.log10(max(rms, 1.0) / 32768.0)
-    return min(1.0, max(0.0, (level_db - QUIET_DB) / (LOUD_DB - QUIET_DB)))
-
-
-def _norm_word(word):
-    """A word as LocalAgreement should compare it: case and punctuation ignored."""
-    return ''.join(ch for ch in word.lower() if ch.isalnum())
+    return min(1.0, max(0.0, (_level_db(frame) - QUIET_DB) / (LOUD_DB - QUIET_DB)))
 
 
 def _split_mark(text):
     """``(' word', '.')`` from ``' word.'``: a word and its closing punctuation."""
-    core = text.rstrip(_MARKS + ' ')
+    core = text.rstrip(PUNCTUATION + ' ')
     return core, text[len(core):]
 
 
@@ -129,7 +126,7 @@ def _count_already_committed(committed, new, last_time):
     for i, (_, _, old) in enumerate(committed, 1):
         previous, costs = costs, [i]
         for j, (_, _, text) in enumerate(new, 1):
-            costs.append(min(previous[j - 1] + (_norm_word(old) != _norm_word(text)),
+            costs.append(min(previous[j - 1] + (bare_word(old) != bare_word(text)),
                              previous[j] + 1, costs[j - 1] + 1))
 
     def distance(cut):
@@ -164,14 +161,14 @@ class NormalizedHypothesisBuffer(HypothesisBuffer):
             return
         cut = _count_already_committed(self.commited_in_buffer, new, self.last_commited_time)
         last_typed = self.commited_in_buffer[-1][2]
-        if cut and _norm_word(new[cut - 1][2]) == _norm_word(last_typed):
+        if cut and bare_word(new[cut - 1][2]) == bare_word(last_typed):
             self._held_mark = _split_mark(new[cut - 1][2])[1]
         self.new = new[cut:]
 
     def flush(self):
         commit = []
         while self.new and self.buffer:
-            if _norm_word(self.new[0][2]) != _norm_word(self.buffer[0][2]):
+            if bare_word(self.new[0][2]) != bare_word(self.buffer[0][2]):
                 break
             commit.append(self.new.pop(0))
             self.buffer.pop(0)
@@ -338,6 +335,7 @@ class StreamingASRThread(QThread):
         self._pending_samples = 0
         self._backlog_warned = False
         self._muted = False  # the microphone delivers nothing, or only zeros
+        self._microphone_failed = False  # said once what it did hear is typed
         self._last_status = None
         self._emitted_any = False
 
@@ -430,7 +428,7 @@ class StreamingASRThread(QThread):
                 ConfigManager.get_config_section('post_processing'))
             self._recorder = DictationRecorder.from_config(recording_options, SAMPLE_RATE)
             self._producer = threading.Thread(target=self._produce,
-                                              name='ww-audio-producer',
+                                              name='audio-producer',
                                               daemon=True)
             self._emit_status('starting')  # before the microphone can answer
             self._producer.start()
@@ -446,6 +444,8 @@ class StreamingASRThread(QThread):
                     ConfigManager.console_print('Audio producer did not stop within 2s.')
             if self._recorder is not None:
                 self._recorder.close()
+            if self._microphone_failed:
+                self._emit_status('error')
             self._emit_status('idle')
             if completed_cleanly:
                 self.sessionFinished.emit()
@@ -483,15 +483,15 @@ class StreamingASRThread(QThread):
         # current unconfirmed tail out and carry on without ending the session.
         tail_flush_seconds = float(recording_options.get('tail_flush_seconds') or 4.0)
 
-        # Hard ceiling on the rolling buffer. Upstream trims only on a completed
-        # segment, and a long French sentence often stays one segment, so the
-        # buffer grew unchecked and every pass re-decoded all of it.
         # Silence after which the sentence is closed on screen. The gate stops
         # forwarding sound after silence_duration, so that part is already spent.
         pause_seconds = float(recording_options.get('pause_seconds') or 2.0)
         close_after_seconds = max(SETTLE_IDLE_SECONDS, pause_seconds
                                   - (recording_options.get('silence_duration') or 900) / 1000)
 
+        # Hard ceiling on the rolling buffer. Upstream trims only on a completed
+        # segment, and a long French sentence often stays one segment, so the
+        # buffer grew unchecked and every pass re-decoded all of it.
         max_buffer_samples = int(
             float(recording_options.get('max_buffer_seconds') or 12) * SAMPLE_RATE)
 
@@ -638,12 +638,7 @@ class StreamingASRThread(QThread):
             return False
 
         # Nothing spoken before the stop may be lost: flush the held-back tail.
-        try:
-            tail = online.finish()
-        except Exception:
-            traceback.print_exc()
-            return False
-        self._emit_confirmed(tail, final=True)
+        self._emit_confirmed(online.finish(), final=True)
         return True
 
     def _step(self, online, audio):
@@ -671,12 +666,10 @@ class StreamingASRThread(QThread):
         # (about -90 dBFS) from a live one the decoder ignored, and `held` is
         # the raw hypothesis still waiting for a second pass to agree, which
         # `confirmed` alone never shows.
-        rms = float(np.sqrt(np.mean(np.square(audio.astype(np.float32))))) if len(audio) else 0.0
-        level_db = 20 * np.log10(max(rms, 1.0) / 32768.0)
         held = ' '.join(w[2] for w in online.transcript_buffer.buffer)
         ConfigManager.console_print(
             f'Decoded {audio_seconds:.2f}s of new audio in {elapsed:.2f}s '
-            f'(buffer {buffer_seconds:.1f}s, level {level_db:.0f} dBFS); '
+            f'(buffer {buffer_seconds:.1f}s, level {_level_db(audio):.0f} dBFS); '
             f'confirmed: {confirmed[2]!r}; held: {held!r}')
 
         if self._abort.is_set():
@@ -761,8 +754,8 @@ class StreamingASRThread(QThread):
             return pending
 
         for n in range(min(max_ngram, len(commited), len(pending)), 0, -1):
-            tail = [_norm_word(w[2]) for w in commited[-n:]]
-            head = [_norm_word(w[2]) for w in pending[:n]]
+            tail = [bare_word(w[2]) for w in commited[-n:]]
+            head = [bare_word(w[2]) for w in pending[:n]]
             if tail == head and any(tail):
                 return pending[n:]
         return pending
@@ -1016,6 +1009,7 @@ class StreamingASRThread(QThread):
                 reopens += 1
         except Exception:
             traceback.print_exc()
+            self._microphone_failed = True
         finally:
             self._audio_queue.put(_END_OF_STREAM)
             ConfigManager.console_print('Microphone closed.')

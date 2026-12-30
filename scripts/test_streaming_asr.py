@@ -1115,12 +1115,12 @@ def test_spoken_commands():
 def test_dictation_history():
     from dictation_history import DictationHistory
     history = DictationHistory(limit=2)
-    assert not history.end() and history.last == ''
+    assert not history.end() and history.entries == []
     for fragments in (['un ', 'deux '], ['trois '], ['quatre ']):
         for fragment in fragments:
             history.add(fragment)
         assert history.end()
-    assert history.entries == ['quatre', 'trois'] and history.last == 'quatre'
+    assert history.entries == ['quatre', 'trois']
     print('  ok  the last dictations are kept, newest first')
 
 
@@ -1348,7 +1348,20 @@ def test_a_microphone_without_sound_is_reported(config_manager, streaming_asr):
     finally:
         streaming_asr.AUDIO_STALL_SECONDS = limit
     assert seen[-2:] == ['muted', 'idle'], seen
+
+    # One that cannot be opened at all must not look like a normal end.
+    opened = streaming_asr.sd.InputStream
+
+    def unplugged(*_args, **_kwargs):
+        raise OSError('no such device')
+    streaming_asr.sd.InputStream = unplugged
+    try:
+        seen = statuses_of(voice, stop=False)
+    finally:
+        streaming_asr.sd.InputStream = opened
+    assert seen[-2:] == ['error', 'idle'], seen
     print('  ok  a muted or lost microphone is said, a lost one ends the dictation')
+
 
 
 def test_dictations_are_kept_only_on_request(config_manager, streaming_asr):

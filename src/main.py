@@ -141,9 +141,12 @@ class MiniVoxApp(QObject):
 
     def finish_dictation(self):
         """Keep the dictation in the tray menu; the sound says the text is final."""
+        self.keep_dictation()
+        self.play_sound_once_typed()
+
+    def keep_dictation(self):
         if self.history.end():
             self.list_recent_dictations()
-        self.play_sound_once_typed()
 
     def cleanup(self):
         if self.result_thread and self.result_thread.isRunning():
@@ -218,6 +221,7 @@ class MiniVoxApp(QObject):
         """
         if self.result_thread and self.result_thread.isRunning():
             return
+        self.keep_dictation()  # one stopped by an error never said it was over
         if ConfigManager.get_config_value('post_processing', 'newline_key'):
             look_ahead()
 
@@ -258,7 +262,7 @@ class MiniVoxApp(QObject):
             except Exception as exc:
                 ConfigManager.console_print(f'Could not play completion sound: {exc}')
 
-        threading.Thread(target=_play, name='ww-completion-sound', daemon=True).start()
+        threading.Thread(target=_play, name='completion-sound', daemon=True).start()
 
     def play_sound_once_typed(self):
         """Play the completion sound after the status card closes and queued typing finishes."""
@@ -281,8 +285,8 @@ class MiniVoxApp(QObject):
         """
         if self.cursor.moved:  # what was typed may not end at the cursor any more
             _, result = split_erasures(result)
+        self.cursor.text_typed()  # before typing: a click during it must count
         self.input_simulator.typewrite(result)
-        self.cursor.text_typed()
         self.history.add(result)
 
         if isinstance(self.result_thread, StreamingASRThread):

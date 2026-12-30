@@ -75,7 +75,7 @@ def test_a_dictation_ends(qt):
     app.dictate('Un', ' deux. ', '\b\b et trois. ')
     assert app.input_simulator.text == 'Avant. Un deux et trois. '
     app.finish_dictation()
-    assert app.history.last == 'Un deux et trois.' and app.sounds == 1
+    assert app.history.entries == ['Un deux et trois.'] and app.sounds == 1
 
     # Nothing was said: no entry in the tray menu, but the sound still comes.
     app.finish_dictation()
@@ -87,6 +87,12 @@ def test_a_dictation_ends(qt):
     app.cursor.user_acted()
     app.on_transcription_complete('\b\bCinq. ')
     assert app.input_simulator.text == before + 'Cinq. '
+
+    # A click while the text is being typed counts for the next fragment.
+    typewrite = app.input_simulator.typewrite
+    app.input_simulator.typewrite = lambda text: (typewrite(text), app.cursor.user_acted())
+    app.on_transcription_complete('Six. ')
+    assert app.cursor.moved
 
 
 def test_pill(_qt):

@@ -1,8 +1,8 @@
 """Keep a dictation on disk, sound and text, to build a benchmark from real use."""
 
 import os
-import time
 import wave
+from datetime import datetime
 
 from typed_text import join_typed
 
@@ -17,7 +17,7 @@ class DictationRecorder:
 
     def __init__(self, folder, sample_rate):
         os.makedirs(folder, mode=0o700, exist_ok=True)
-        self._base = os.path.join(folder, time.strftime('%Y-%m-%d_%H-%M-%S'))
+        self._base = os.path.join(folder, f'{datetime.now():%Y-%m-%d_%H-%M-%S-%f}')
         self._texts = []
         self._wave = wave.open(self._base + '.wav', 'wb')
         self._wave.setnchannels(1)

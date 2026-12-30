@@ -9,14 +9,16 @@ Two plain-text files, one entry per line, re-read at every dictation:
 
 import os
 
+PUNCTUATION = '.,?!;:…'
 
-def _bare(word):
+
+def bare_word(word):
     """A word reduced to what matching compares."""
     return ''.join(ch for ch in word.lower() if ch.isalnum())
 
 
 def phrase_key(phrase):
-    return tuple(_bare(word) for word in phrase.split())
+    return tuple(bare_word(word) for word in phrase.split())
 
 
 def read_lines(path):
@@ -76,7 +78,7 @@ class Vocabulary:
         out, i = [], 0
         while i < len(words):
             size = next((n for n in range(min(self._longest, len(words) - i), 0, -1)
-                         if tuple(_bare(w[2]) for w in words[i:i + n]) in self._spellings), 0)
+                         if tuple(bare_word(w[2]) for w in words[i:i + n]) in self._spellings), 0)
             if size:
                 out.extend(self._spell(words[i:i + size]))
             else:
@@ -86,7 +88,7 @@ class Vocabulary:
 
     def _spell(self, words):
         """Same word count: each keeps its timing. Otherwise one merged word."""
-        written = self._spellings[tuple(_bare(w[2]) for w in words)]
+        written = self._spellings[tuple(bare_word(w[2]) for w in words)]
         parts = written.split()
         if len(parts) != len(words):
             head, tail = words[0][2], words[-1][2]

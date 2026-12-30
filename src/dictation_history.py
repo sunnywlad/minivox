@@ -29,10 +29,6 @@ class DictationHistory:
     def entries(self):
         return list(self._entries)
 
-    @property
-    def last(self):
-        return self._entries[0] if self._entries else ''
-
 
 def copy_to_clipboard(text, qt_clipboard):
     """Copy ``text``. On Wayland, Qt may only do so from a focused window."""

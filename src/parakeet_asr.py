@@ -18,6 +18,7 @@ import os
 import numpy as np
 
 from utils import ConfigManager
+from vocabulary import PUNCTUATION
 
 SAMPLE_RATE = 16000
 
@@ -35,8 +36,6 @@ PAD_SECONDS = 0.5
 # follows, decides.
 WINDOW_EDGE_SECONDS = 0.3
 
-_PUNCTUATION = '.,?!;:…'
-
 
 def strip_edge_punctuation(words, window_seconds, last_mark_at=None):
     """Drop the last word's punctuation when it sits at the window edge.
@@ -47,7 +46,7 @@ def strip_edge_punctuation(words, window_seconds, last_mark_at=None):
     edge = window_seconds - WINDOW_EDGE_SECONDS
     if words and (words[-1][1] >= edge or (last_mark_at or 0) >= edge):
         start, end, text = words[-1]
-        words = words[:-1] + [(start, end, text.rstrip(_PUNCTUATION + ' '))]
+        words = words[:-1] + [(start, end, text.rstrip(PUNCTUATION + ' '))]
     return words
 
 
