@@ -22,6 +22,7 @@ from ui.settings_window import SettingsWindow
 from ui.status_window import StatusWindow
 from transcription import create_local_model
 from typed_text import CursorGuard, join_typed, retype, split_erasures
+from focused_app import look_ahead
 from input_simulation import InputSimulator
 from utils import ConfigManager
 
@@ -306,6 +307,8 @@ class MiniVoxApp(QObject):
         if self.result_thread and self.result_thread.isRunning():
             return
         self.on_screen, self.before_cleanup = '', None
+        if ConfigManager.get_config_value('post_processing', 'newline_key'):
+            look_ahead()
 
         recording_mode = ConfigManager.get_config_value('recording_options', 'recording_mode')
         use_live_text = (recording_mode in ('continuous', 'hold_to_record')

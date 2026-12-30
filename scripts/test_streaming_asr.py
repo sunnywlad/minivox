@@ -1283,6 +1283,16 @@ def test_a_line_break_is_a_key(config_manager):
         focused_app.focused_app = lambda app=app: app
         focused_app._running_programs = lambda running=running: running
         assert InputSimulator._newline_key() == key, (app, running, key)
+    # No answer in time: what had the focus when the dictation started decides.
+    focused_app._running_programs = set
+    for at_start, key in (('', 'shift+enter'), ('ptyxis', 'ctrl+j')):
+        focused_app.focused_app = lambda *timeout, at_start=at_start: at_start
+        focused_app.look_ahead()
+        deadline = time.monotonic() + 2
+        while focused_app._at_start is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        focused_app.focused_app = lambda: None
+        assert InputSimulator._newline_key() == key, (at_start, key)
     focused_app.focused_app = lambda: 'ptyxis'
     simulator = InputSimulator.__new__(InputSimulator)
     simulator.input_method, simulator._dotool_done_at = 'dotool', 0.0

@@ -8,10 +8,12 @@ system's Python, not to this application's environment.
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 SYSTEM_PYTHON = '/usr/bin/python3'
 TIMEOUT_SECONDS = 1.5
+UNHURRIED_TIMEOUT_SECONDS = 15
 
 # Terminals that draw their own window: the accessibility bus never lists them.
 # Names as the kernel gives them, 15 characters at most.
@@ -22,23 +24,46 @@ TERMINALS = _SILENT_TERMINALS | {
     'tilix', 'terminator'}
 
 
+# What had the focus when the dictation started, None while unknown.
+_at_start = None
+
+
+def look_ahead():
+    """Ask in the background, as a dictation starts: a machine short of memory
+    may be too slow to answer by the time a line break is spoken."""
+    global _at_start
+    _at_start = None
+
+    def ask():
+        global _at_start
+        _at_start = focused_app(UNHURRIED_TIMEOUT_SECONDS)
+    threading.Thread(target=ask, daemon=True).start()
+
+
 def typing_in_a_terminal():
     """True in a terminal, and whenever it cannot be ruled out."""
     app = focused_app()
-    if app is None or app in TERMINALS:
-        return True
-    # Nobody claims the focus: an application the bus does not list, such as
-    # Firefox, or one of the silent terminals if one is running.
-    return not app and not _SILENT_TERMINALS.isdisjoint(_running_programs())
+    late = app is None
+    if late:
+        app = _at_start
+    # When nobody claims the focus, it is an application the bus does not list,
+    # such as Firefox, or one of the silent terminals if one is running.
+    terminal = (app is None or app in TERMINALS
+                or not app and not _SILENT_TERMINALS.isdisjoint(_running_programs()))
+    print(f"Line break: focus on {'?' if app is None else app or 'an unlisted application'}"
+          f"{' when the dictation started' if late and app is not None else ''}, "
+          f"taken for {'a terminal' if terminal else 'another window'}.")
+    return terminal
 
 
-def focused_app():
+def focused_app(timeout=TIMEOUT_SECONDS):
     """The focused application's name in lower case; '' when none claims the
     focus, None when the question could not be answered."""
     try:
         answer = subprocess.run([SYSTEM_PYTHON, '-I', __file__], capture_output=True,
-                                text=True, timeout=TIMEOUT_SECONDS, check=True)
-    except (OSError, subprocess.SubprocessError):
+                                text=True, timeout=timeout, check=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f'Focused window unknown: {type(error).__name__}, {timeout} s allowed.')
         return None
     return answer.stdout.strip().lower()
 
