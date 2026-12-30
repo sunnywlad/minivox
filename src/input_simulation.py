@@ -4,6 +4,7 @@ import signal
 import time
 from pynput.keyboard import Controller as PynputController
 
+from focused_app import TERMINALS, focused_app
 from utils import ConfigManager
 
 def run_command_or_exit_on_failure(command):
@@ -110,8 +111,9 @@ class InputSimulator:
         delay = float(interval or 0.0)
         self.dotool_process.stdin.write(f"typedelay {delay * 1000}\n")
         # A line break is a key of its own: dotool reads one command per line.
-        newline_key = ConfigManager.get_config_value('post_processing', 'newline_key') or 'enter'
-        for index, line in enumerate(text.split('\n')):
+        lines = text.split('\n')
+        newline_key = self._newline_key() if len(lines) > 1 else None
+        for index, line in enumerate(lines):
             if index:
                 self.dotool_process.stdin.write(f"key {newline_key}\n")
             if line:
@@ -123,6 +125,21 @@ class InputSimulator:
         now = time.monotonic()
         per_char = delay + 0.002
         self._dotool_done_at = max(now, self._dotool_done_at) + len(text) * per_char
+
+    @staticmethod
+    def _newline_key():
+        """The key that breaks a line, without sending, where the user is typing.
+
+        Shift+Enter does so in most applications, but many terminals read it as
+        Enter, and Ctrl+J is a browser shortcut. An unknown application gets the
+        terminal's key: at worst it does nothing useful, it never sends.
+        """
+        options = ConfigManager.get_config_section('post_processing')
+        terminal_key = options.get('newline_key') or 'enter'
+        app = focused_app()
+        if not app or app in TERMINALS:
+            return terminal_key
+        return options.get('newline_key_elsewhere') or terminal_key
 
     def remaining_typing_seconds(self):
         """Estimated seconds until asynchronously queued keystrokes finish typing."""

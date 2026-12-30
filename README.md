@@ -169,8 +169,10 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
 
 - **Commandes parlées** : « ouvre / ferme les guillemets », « ouvre / ferme la
   parenthèse », « point d'interrogation », « point d'exclamation ». Avec
-  `newline_key`, aussi « à la ligne » et « nouveau paragraphe ». Attention :
-  beaucoup de terminaux lisent `shift+enter` comme Entrée, qui envoie le message.
+  `newline_key: ctrl+j`, aussi « à la ligne » et « nouveau paragraphe » : Ctrl+J
+  dans un terminal, où Maj+Entrée peut envoyer le message, et Maj+Entrée
+  (`newline_key_elsewhere`) ailleurs. La fenêtre active est reconnue par
+  l'accessibilité de GNOME ; le presse-papiers n'est jamais touché.
 - **Textes types** : une ligne `phrase dite = texte tapé` par texte dans
   `snippets.txt` (ignoré par git), relu à chaque dictée.
 - **Mots doublés** : « dans une une page » perd son doublon (petits mots
@@ -357,8 +359,10 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
 
 - **Spoken commands** (French): "ouvre / ferme les guillemets", "ouvre / ferme
   la parenthèse", "point d'interrogation", "point d'exclamation". With
-  `newline_key` set, also "à la ligne" and "nouveau paragraphe". Beware: many
-  terminals read `shift+enter` as Enter, which sends the message.
+  `newline_key: ctrl+j`, also "à la ligne" and "nouveau paragraphe": Ctrl+J in a
+  terminal, where Shift+Enter may send the message, and Shift+Enter
+  (`newline_key_elsewhere`) in other windows. The focused window is told by
+  GNOME accessibility; the clipboard is never touched.
 - **Snippets**: one `spoken phrase = typed text` line each in `snippets.txt`
   (git-ignored), re-read at each dictation.
 - **Doubled words**: "dans une une page" loses its double (small words only).
