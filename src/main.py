@@ -17,6 +17,7 @@ from ui.add_word_dialog import AddWordDialog
 from ui.settings_window import SettingsWindow
 from ui.status_window import StatusWindow
 from transcription import create_local_model
+from typed_text import CursorGuard
 from input_simulation import InputSimulator
 from utils import ConfigManager
 
@@ -79,6 +80,8 @@ class MiniVoxApp(QObject):
         self.key_listener.add_callback("on_deactivate", self.on_deactivation)
         self.key_listener.add_callback("on_cleanup", self.cleanupRequested.emit)
         self.cleanupRequested.connect(self.clean_last_dictation)
+        self.cursor = CursorGuard(watching=self.key_listener.hears_only_the_user)
+        self.key_listener.add_callback("on_user_action", self.cursor.user_acted)
         self.history = DictationHistory()
         self.cleanup_thread = None
 
@@ -252,7 +255,7 @@ class MiniVoxApp(QObject):
         recording_mode = ConfigManager.get_config_value('recording_options', 'recording_mode')
         use_streaming = ConfigManager.get_config_value('recording_options', 'use_streaming')
         if recording_mode == 'continuous' and use_streaming:
-            self.result_thread = StreamingASRThread(self.local_model)
+            self.result_thread = StreamingASRThread(self.local_model, self.cursor)
             self.result_thread.sessionFinished.connect(self.on_streaming_finished)
         else:
             self.result_thread = ResultThread(self.local_model)
@@ -312,6 +315,7 @@ class MiniVoxApp(QObject):
         When the transcription is complete, type the result and start listening for the activation key again.
         """
         self.input_simulator.typewrite(result)
+        self.cursor.text_typed()
         self.history.add(result)
 
         if isinstance(self.result_thread, StreamingASRThread):

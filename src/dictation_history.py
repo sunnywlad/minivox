@@ -4,6 +4,8 @@ import os
 import subprocess
 from collections import deque
 
+from typed_text import join_typed
+
 
 class DictationHistory:
     """Collects typed fragments into whole dictations, newest first."""
@@ -17,7 +19,7 @@ class DictationHistory:
 
     def end(self):
         """Close the current dictation; True if it held any text."""
-        text = ''.join(self._current).strip()
+        text = join_typed(self._current).strip()
         self._current = []
         if text:
             self._entries.appendleft(text)

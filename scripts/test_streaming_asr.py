@@ -610,7 +610,7 @@ def test_slow_decode_emits_every_confirmation_in_order(config_manager, streaming
     assert_contiguous_texts(LOG, _MockOnlineASRProcessor.TAIL_TEXT)
     assert processor.finish_calls == 1, (
         f'finish() must run exactly once, ran {processor.finish_calls}')
-    assert processor.inserted_samples == thread.pushed_samples, (
+    assert processor.inserted_samples == thread.pushed_samples + len(streaming_asr.FINAL_SILENCE), (
         f'lost audio: producer queued {thread.pushed_samples} samples, '
         f'{processor.inserted_samples} reached the decoder')
     assert _Mic.opens == 1 and _Mic.closes == 1, (
@@ -733,7 +733,7 @@ def test_finish_tail_emitted_even_with_a_backlog(config_manager, streaming_asr):
     assert LOG[-1].strip() == _MockOnlineASRProcessor.TAIL_TEXT, (
         f'the tail was not emitted last: {LOG[-3:]}')
     assert processor.finish_calls == 1
-    assert processor.inserted_samples == thread.pushed_samples, (
+    assert processor.inserted_samples == thread.pushed_samples + len(streaming_asr.FINAL_SILENCE), (
         'audio captured before the stop was dropped instead of decoded')
     assert thread.pending_seconds() == 0.0, (
         f'{thread.pending_seconds():.2f}s still counted as pending after the drain')
@@ -962,6 +962,10 @@ def test_redecoding_neither_doubles_words_nor_loses_marks(real_vendor):
     assert typed([end], [end], [dot, more], [dot, more]) == (' fin. Et', '')
     # Heard further, the sentence was going on after all: no stop.
     assert typed([dot], [dot], [end, (2.0, 2.2, ' et')], [end, (2.0, 2.2, ' et')]) == (' fin et', '')
+    # The model closed the sentence, then heard it go on in lower case: no stop.
+    assert typed([dot], [dot], [dot, (2.0, 2.2, ' et')], [dot, (2.0, 2.2, ' et')]) == (' fin et', '')
+    # A stop proposed once every word is typed still counts.
+    assert typed([end], [end], [dot]) == (' fin', '.')
     # A word really said twice is typed twice.
     tres = [(1.0, 1.2, ' très'), (1.3, 1.5, ' très')]
     assert typed(tres[:1], tres[:1], tres, tres) == (' très très', '')
@@ -1113,6 +1117,78 @@ def test_dictation_history():
     print('  ok  the last dictations are kept, newest first')
 
 
+def test_a_pause_closes_the_sentence(config_manager, streaming_asr):
+    """Closed on screen during a pause, reopened only where it was typed."""
+    from typed_text import CursorGuard, join_typed
+
+    def dictate(mark, following, click=False, watching=True, final=False, period=True):
+        configure(config_manager, {
+            ('post_processing', 'remove_trailing_period'): not period})
+        cursor, typed = CursorGuard(watching), []
+        thread = streaming_asr.StreamingASRThread(None, cursor)
+        thread.resultSignal.connect(lambda text: (typed.append(text), cursor.text_typed()))
+        thread._emit_confirmed((0, 1, ' La fin'))
+        thread._close_sentence(types.SimpleNamespace(
+            transcript_buffer=types.SimpleNamespace(closing_mark=mark)))
+        paused = join_typed(typed)
+        if click:
+            cursor.user_acted()
+            typed.clear()
+        thread._emit_confirmed((1, 2, following), final=final)
+        return paused, join_typed(typed)
+
+    assert dictate('.', '. Quand') == ('La fin. ', 'La fin. Quand')
+    assert dictate('.', ' et') == ('La fin. ', 'La fin et')
+    assert dictate('.', ', puis') == ('La fin. ', 'La fin, puis')
+    assert dictate('', ' de') == ('La fin ', 'La fin de')
+    assert dictate(None, ' de') == ('La fin', 'La fin de')
+    # The user went elsewhere: nothing erased, a sentence of its own.
+    assert dictate('.', '. quand', click=True) == ('La fin. ', 'Quand')
+    assert dictate('', ' de', click=True) == ('La fin ', 'De')
+    # The dictation ends during the pause.
+    assert dictate('.', '.', final=True) == ('La fin. ', 'La fin. ')
+    assert dictate('.', '.', final=True, click=True) == ('La fin. ', '')
+    assert dictate('.', '. Et', final=True) == ('La fin. ', 'La fin. Et ')
+    # Clicks cannot be told from typing: the mark waits for the next word.
+    assert dictate('.', '. Quand', watching=False) == ('La fin', 'La fin. Quand')
+    assert dictate('.', '', watching=False, final=True) == ('La fin', 'La fin ')
+    assert dictate('.', '. Quand', period=False) == ('La fin ', 'La fin. Quand')
+    configure(config_manager)
+    print('  ok  a pause types the mark, the next words may take it back')
+
+
+def test_only_the_user_moves_the_cursor():
+    from key_listener import InputEvent, KeyChord, KeyCode, KeyListener
+    acted = []
+    listener = KeyListener.__new__(KeyListener)
+    listener.active_backend = object()
+    listener.callbacks = {'on_activate': [], 'on_deactivate': [], 'on_cleanup': [],
+                          'on_user_action': [lambda: acted.append(True)]}
+    listener.key_chord = KeyChord({KeyCode.F9})
+    listener.cleanup_chord = KeyChord({KeyCode.F8})
+    for key, counts in ((KeyCode.F9, False), (KeyCode.F8, False), (KeyCode.CTRL_LEFT, False),
+                        (KeyCode.VOLUME_UP, False), (KeyCode.A, True), (KeyCode.TAB, True),
+                        (KeyCode.META_LEFT, True), (KeyCode.MOUSE_LEFT, True),
+                        (KeyCode.TOUCHPAD_TAP, True)):
+        acted.clear()
+        listener.on_input_event((key, InputEvent.KEY_PRESS))
+        listener.on_input_event((key, InputEvent.KEY_RELEASE))
+        assert bool(acted) == counts, key
+
+
+def test_a_tap_is_a_short_still_touch():
+    from key_listener import TapDetector
+    detector = TapDetector(span=1000)
+    assert detector.touch(True, 0.0) is False
+    assert detector.touch(False, 0.1) is True, 'a tap'
+    detector.touch(True, 1.0)
+    assert detector.touch(False, 2.0) is False, 'a finger resting'
+    detector.touch(True, 3.0)
+    detector.move('x', 100)
+    detector.move('x', 400)
+    assert detector.touch(False, 3.1) is False, 'a quick stroke moves the pointer'
+
+
 def test_the_keyboard_is_listened_to_once():
     from key_listener import KeyListener
     calls = []
@@ -1144,7 +1220,11 @@ def test_a_line_break_is_a_key(config_manager):
     simulator.typewrite('un\n\nkey enter')
     commands = simulator.dotool_process.stdin.getvalue().splitlines()[1:]
     assert commands == ['type un', 'key ctrl+j', 'key ctrl+j', 'type key enter'], commands
-    print('  ok  a line break presses the chosen key')
+    simulator.dotool_process.stdin.truncate(0)
+    simulator.typewrite('\b\b et')
+    commands = simulator.dotool_process.stdin.getvalue().strip('\0').splitlines()[1:]
+    assert commands == ['key backspace', 'key backspace', 'type  et'], commands
+    print('  ok  a line break presses the chosen key, an erasure presses backspace')
 
 
 def test_nothing_is_skipped_when_the_microphone_wakes_up_late(config_manager,
@@ -1288,6 +1368,7 @@ def test_stuck_tail_flushes_again_after_a_midsession_trim(config_manager,
 
 
 def main():
+    """Run every check, or only those whose name contains one of the arguments."""
     (config_manager, streaming_asr, transcription,
      real_vendor) = _install_stubs_and_import()
 
@@ -1331,6 +1412,10 @@ def main():
         ('vocabulary', test_vocabulary),
         ('spoken commands', test_spoken_commands),
         ('dictation history', test_dictation_history),
+        ('a pause closes the sentence',
+         lambda: test_a_pause_closes_the_sentence(config_manager, streaming_asr)),
+        ('only the user moves the cursor', test_only_the_user_moves_the_cursor),
+        ('a tap is a short still touch', test_a_tap_is_a_short_still_touch),
         ('the keyboard is listened to once', test_the_keyboard_is_listened_to_once),
         ('a line break is a key', lambda: test_a_line_break_is_a_key(config_manager)),
         ('nothing is skipped when the microphone wakes up late',
@@ -1345,6 +1430,10 @@ def main():
          lambda: test_stuck_tail_flushes_again_after_a_midsession_trim(
              config_manager, streaming_asr)),
     ]
+
+    wanted = sys.argv[1:]
+    tests = [(name, test) for name, test in tests
+             if not wanted or any(word in name for word in wanted)]
 
     failures = 0
     for name, test in tests:

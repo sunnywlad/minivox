@@ -226,6 +226,7 @@ def run_gate(sa, model, pcm):
 
 def replay(sa, model, path):
     """Dictate one file through the application's loop and measure it."""
+    from typed_text import join_typed
     pcm = read_sound(path, sa.SAMPLE_RATE)
     duration = len(pcm) / sa.SAMPLE_RATE
     clock = Clock()
@@ -285,7 +286,7 @@ def replay(sa, model, path):
     silent = sum(not speech for _, _, speech in frames)
     return {'file': os.path.basename(path), 'sound_s': duration, 'compute_s': busy[0],
             'silence_s': silent * sa.FRAME_SIZE / sa.SAMPLE_RATE,
-            'lags_s': lags, 'text': ''.join(texts).strip()}
+            'lags_s': lags, 'text': join_typed(texts).strip()}
 
 
 def peak_memory_mb():

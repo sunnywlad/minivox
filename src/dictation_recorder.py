@@ -4,6 +4,8 @@ import os
 import time
 import wave
 
+from typed_text import join_typed
+
 
 class DictationRecorder:
     """Write one dictation as ``<date>.wav`` and ``<date>.txt``.
@@ -40,4 +42,4 @@ class DictationRecorder:
         """Finish both files."""
         self._wave.close()
         with open(self._base + '.txt', 'w', encoding='utf-8') as text_file:
-            text_file.write(''.join(self._texts).strip() + '\n')
+            text_file.write(join_typed(self._texts).strip() + '\n')

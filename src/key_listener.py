@@ -198,6 +198,7 @@ class KeyCode(Enum):
     MOUSE_SIDE1 = auto()
     MOUSE_SIDE2 = auto()
     MOUSE_SIDE3 = auto()
+    TOUCHPAD_TAP = auto()  # a tap that clicks, or a gesture that switches windows
 
 class InputBackend(ABC):
     """
@@ -271,6 +272,38 @@ class KeyChord:
                 return False
         return True
 
+# Pressed without moving the text cursor.
+HARMLESS_KEYS = frozenset((
+    KeyCode.CTRL_LEFT, KeyCode.CTRL_RIGHT, KeyCode.SHIFT_LEFT, KeyCode.SHIFT_RIGHT,
+    KeyCode.ALT_LEFT, KeyCode.ALT_RIGHT, KeyCode.MUTE, KeyCode.VOLUME_DOWN, KeyCode.VOLUME_UP,
+    KeyCode.PLAY_PAUSE, KeyCode.MEDIA_PLAY, KeyCode.MEDIA_PAUSE, KeyCode.MEDIA_PLAY_PAUSE,
+    KeyCode.MEDIA_STOP, KeyCode.MEDIA_PREVIOUS, KeyCode.MEDIA_NEXT))
+
+
+class TapDetector:
+    """Tells a tap on the touchpad, which clicks, from a stroke, which points."""
+
+    MAX_SECONDS = 0.25
+    MAX_TRAVEL = 0.04  # share of the touchpad's width
+
+    def __init__(self, span):
+        self._max_travel = span * self.MAX_TRAVEL
+        self._started = 0.0
+        self._reached = {}  # axis -> (lowest, highest) position of this touch
+
+    def move(self, axis, position):
+        low, high = self._reached.get(axis, (position, position))
+        self._reached[axis] = min(low, position), max(high, position)
+
+    def touch(self, down, now):
+        """A finger lands or leaves; True when that completes a tap."""
+        if down:
+            self._started, self._reached = now, {}
+            return False
+        return (now - self._started <= self.MAX_SECONDS
+                and all(high - low <= self._max_travel for low, high in self._reached.values()))
+
+
 class KeyListener:
     """
     Manages input backends and listens for specific key combinations.
@@ -286,7 +319,8 @@ class KeyListener:
         self.callbacks = {
             "on_activate": [],
             "on_deactivate": [],
-            "on_cleanup": []
+            "on_cleanup": [],
+            "on_user_action": []  # any key or click that may move the text cursor
         }
         self.load_activation_keys()
         self.initialize_backends()
@@ -341,6 +375,11 @@ class KeyListener:
     def update_backend(self):
         """Update the active backend based on current configuration."""
         self.select_backend_from_config()
+
+    @property
+    def hears_only_the_user(self):
+        """False when what MiniVox types comes back as if the user had typed it."""
+        return isinstance(self.active_backend, EvdevBackend)
 
     def start(self):
         """Start the active backend, once: a second one would hear every key twice."""
@@ -400,6 +439,8 @@ class KeyListener:
             return
 
         key, event_type = event
+        if event_type != InputEvent.KEY_RELEASE and not self._is_harmless(key):
+            self._trigger_callbacks("on_user_action")
 
         if self.cleanup_chord:
             was_active = self.cleanup_chord.is_active()
@@ -413,6 +454,11 @@ class KeyListener:
             self._trigger_callbacks("on_activate")
         elif was_active and not is_active:
             self._trigger_callbacks("on_deactivate")
+
+    def _is_harmless(self, key):
+        return key in HARMLESS_KEYS or any(
+            key in keys if isinstance(keys, frozenset) else key == keys
+            for chord in (self.key_chord, self.cleanup_chord) if chord for keys in chord.keys)
 
     def add_callback(self, event: str, callback: Callable):
         """Add a callback function for a specific event."""
@@ -449,6 +495,7 @@ class EvdevBackend(InputBackend):
         self.evdev = None
         self.thread: Optional[threading.Thread] = None
         self.stop_event: Optional[threading.Event] = None
+        self.taps = {}  # touchpad path -> TapDetector
 
     def start(self):
         """Start the evdev backend."""
@@ -466,6 +513,7 @@ class EvdevBackend(InputBackend):
                 device.close()
                 continue
             self.devices.append(device)
+            self._watch_taps(device)
         self.stop_event = threading.Event()
         self._start_listening()
 
@@ -507,10 +555,37 @@ class EvdevBackend(InputBackend):
                     break
                 print(f"Unexpected error in _listen_loop: {e}")
 
+    def _watch_taps(self, device):
+        """Follow the finger on a touchpad: a tap to click is not a button there."""
+        codes = self.evdev.ecodes
+        capabilities = device.capabilities()
+        if codes.BTN_TOOL_FINGER in capabilities.get(codes.EV_KEY, ()):
+            axes = dict(capabilities.get(codes.EV_ABS, ()))
+            if codes.ABS_X in axes:
+                self.taps[device.path] = TapDetector(axes[codes.ABS_X].max - axes[codes.ABS_X].min)
+
+    def _follow_touch(self, detector, event):
+        codes = self.evdev.ecodes
+        if event.type == codes.EV_ABS and event.code in (codes.ABS_X, codes.ABS_Y):
+            detector.move(event.code, event.value)
+            return
+        if event.type != codes.EV_KEY:
+            return
+        gesture = event.value == 1 and event.code in (codes.BTN_TOOL_TRIPLETAP,
+                                                      codes.BTN_TOOL_QUADTAP)
+        tap = event.code == codes.BTN_TOUCH and detector.touch(event.value == 1,
+                                                               event.timestamp())
+        if gesture or tap:
+            self.on_input_event((KeyCode.TOUCHPAD_TAP, InputEvent.KEY_PRESS))
+            self.on_input_event((KeyCode.TOUCHPAD_TAP, InputEvent.KEY_RELEASE))
+
     def _read_device_events(self, device):
         """Read and process events from a single device."""
         try:
+            detector = self.taps.get(device.path)
             for event in device.read():
+                if detector:
+                    self._follow_touch(detector, event)
                 if event.type == self.evdev.ecodes.EV_KEY:
                     self._handle_input_event(event)
         except Exception as e:

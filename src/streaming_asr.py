@@ -42,6 +42,7 @@ from parakeet_asr import ParakeetASR, is_parakeet
 from spoken_text import SpokenText
 from tinyasr_asr import TinyASR, TinyModel
 from transcription import decode_temperatures
+from typed_text import CursorGuard, as_new_sentence, retype
 from utils import ConfigManager
 from vendor.whisper_online import FasterWhisperASR, HypothesisBuffer, OnlineASRProcessor
 
@@ -61,6 +62,11 @@ PREROLL_FRAMES = 10  # 300 ms
 # from the first frame: a suspended microphone takes about 0.5 s to wake up, and
 # by then the click is long gone and the user may already be speaking.
 KEY_CLICK_SKIP_SECONDS = 0.15
+
+# Silence added after the last word when the dictation stops. The backends drop a
+# mark at the very edge of the sound, where it only means that the sound stopped;
+# the user stopping the dictation there does mean the end of a sentence.
+FINAL_SILENCE = np.zeros(int(0.4 * SAMPLE_RATE), dtype=np.int16)
 
 # When no new audio has arrived for this long, run one more process_iter on the
 # unchanged buffer. Two decodes of identical audio agree, so this is what
@@ -123,6 +129,8 @@ class NormalizedHypothesisBuffer(HypothesisBuffer):
     * Punctuation closing the last typed word is held until the next word is
       typed, because only then has the model heard what follows. Typed at once
       it is often wrong; dropped, sentences run together.
+    * A full stop is dropped when the next word starts in lower case: the model
+      often closes a sentence at a pause, then hears it go on.
     """
 
     def __init__(self, *args, **kwargs):
@@ -136,7 +144,7 @@ class NormalizedHypothesisBuffer(HypothesisBuffer):
             return
         cut = _count_already_committed(self.commited_in_buffer, new, self.last_commited_time)
         last_typed = self.commited_in_buffer[-1][2]
-        if 0 < cut < len(new) and _norm_word(new[cut - 1][2]) == _norm_word(last_typed):
+        if cut and _norm_word(new[cut - 1][2]) == _norm_word(last_typed):
             self._held_mark = _split_mark(new[cut - 1][2])[1]
         self.new = new[cut:]
 
@@ -170,9 +178,27 @@ class NormalizedHypothesisBuffer(HypothesisBuffer):
         self.buffer = []
         self._held_mark = ''
 
+    def take(self, words):
+        """Count the pending ``words`` as typed, but for the mark closing them."""
+        start, end, text = words[-1]
+        text, mark = _split_mark(text)
+        words = words[:-1] + [(start, end, text)]
+        self.commited_in_buffer.extend(words)
+        self.last_commited_time = end
+        self.last_commited_word = text
+        self.buffer = []
+        self._held_mark = mark
+        return words
+
+    @property
+    def closing_mark(self):
+        """The mark closing the typed words, None while more words are pending."""
+        return None if self.buffer else self._held_mark
+
     def _with_held_mark(self, words):
         start, end, text = words[0]
-        return [(start, end, self._held_mark + text)] + words[1:]
+        goes_on = self._held_mark == '.' and text.lstrip()[:1].islower()
+        return [(start, end, ('' if goes_on else self._held_mark) + text)] + words[1:]
 
 
 class NormalizedOnlineASRProcessor(OnlineASRProcessor):
@@ -264,9 +290,10 @@ class StreamingASRThread(QThread):
     resultSignal = pyqtSignal(str)
     sessionFinished = pyqtSignal()
 
-    def __init__(self, local_model=None):
+    def __init__(self, local_model=None, cursor=None):
         """
         :param local_model: the already-loaded faster_whisper.WhisperModel.
+        :param cursor: the CursorGuard telling whether typed text may be revised.
         """
         super().__init__()
         self.local_model = local_model
@@ -277,6 +304,9 @@ class StreamingASRThread(QThread):
         self._producer = None
         self._spoken = SpokenText({})  # set by run() from the settings
         self._recorder = None  # set by run() when dictations are kept on disk
+        self._cursor = cursor or CursorGuard()
+        self._paused = False  # the speaker paused since the last typed words
+        self._closing = ''    # what that pause typed after them
 
         # Guarded by self.mutex.
         self.mutex = QMutex()
@@ -428,6 +458,12 @@ class StreamingASRThread(QThread):
         # Hard ceiling on the rolling buffer. Upstream trims only on a completed
         # segment, and a long French sentence often stays one segment, so the
         # buffer grew unchecked and every pass re-decoded all of it.
+        # Silence after which the sentence is closed on screen. The gate stops
+        # forwarding sound after silence_duration, so that part is already spent.
+        close_after_seconds = max(SETTLE_IDLE_SECONDS, float(
+            recording_options.get('pause_seconds') or 2.0)
+            - (recording_options.get('silence_duration') or 900) / 1000)
+
         max_buffer_samples = int(
             float(recording_options.get('max_buffer_seconds') or 12) * SAMPLE_RATE)
 
@@ -475,7 +511,7 @@ class StreamingASRThread(QThread):
                 decode_now = True
             elif producer_done:
                 # Draining: decode the tail however short it is, then stop.
-                decode_now = collected_samples > 0
+                decode_now = collected_samples > 0 or self._lacks_final_mark(online)
             elif not settled and time.time() - last_audio_at >= SETTLE_IDLE_SECONDS:
                 # The user paused. Re-decoding the unchanged buffer makes the
                 # two hypotheses agree, which confirms the tail of the phrase
@@ -490,6 +526,9 @@ class StreamingASRThread(QThread):
                     break
                 if settled and self._spoken.holding:
                     self._emit_confirmed(None, release=True)
+                if (settled and not collected and not self._paused
+                        and time.time() - last_audio_at >= close_after_seconds):
+                    self._close_sentence(online)
                 # Backstop: the queue has drained, nothing is buffered locally,
                 # and no audio or text has moved for tail_flush_seconds. The
                 # settle pass has had its chance and the tail is still held.
@@ -518,6 +557,8 @@ class StreamingASRThread(QThread):
                 bite.append(frame)
                 consumed_samples += len(frame)
             collected_samples -= consumed_samples
+            if producer_done and not collected:
+                bite.append(FINAL_SILENCE)
             audio = np.concatenate(bite) if bite else np.empty(0, dtype=np.int16)
 
             # Report before decoding, not only after. The bite about to be
@@ -607,6 +648,11 @@ class StreamingASRThread(QThread):
         text = confirmed[2] if confirmed and len(confirmed) > 2 else ''
         return True, bool(text and text.strip())
 
+    def _lacks_final_mark(self, online):
+        """True when the last sentence is still open after everything was decoded."""
+        return bool(self._emitted_any and self._buffer_samples(online)
+                    and not getattr(online.transcript_buffer, 'closing_mark', None))
+
     @staticmethod
     def _buffer_samples(online):
         """Length of the processor's rolling audio buffer, 0 if it has none."""
@@ -687,23 +733,40 @@ class StreamingASRThread(QThread):
 
         Returns a ``(beg, end, text)`` tuple like ``process_iter``.
         """
-        tb = getattr(online, 'transcript_buffer', None)
-        pending = list(tb.complete()) if tb is not None else []
+        tb = online.transcript_buffer
+        if tb.closing_mark is not None:
+            return (None, None, '')  # no word is waiting, at most a mark
+        pending = list(tb.complete())
         pending = StreamingASRThread._drop_recommitted_prefix(online.commited, pending)
         if not pending:
-            if tb is not None:
-                tb.clear_pending()
+            tb.clear_pending()
             return (None, None, '')
         try:
+            pending = tb.take(pending)
             online.commited.extend(pending)
-            tb.commited_in_buffer.extend(pending)
-            tb.last_commited_time = pending[-1][1]
-            tb.last_commited_word = pending[-1][2]
-            tb.clear_pending()
             return online.to_flush(pending)
         except Exception:
             traceback.print_exc()
             return (None, None, '')
+
+    def _close_sentence(self, online):
+        """The speaker paused: type the mark closing the sentence, and a space.
+
+        Held until the next words, the mark would land wherever the user went in
+        the meantime. ``_emit_confirmed`` takes it back if the sentence goes on.
+        """
+        mark = getattr(online.transcript_buffer, 'closing_mark', None)
+        if mark is None or not self._emitted_any:
+            return
+        self._paused = True
+        if not self._cursor.can_erase:
+            return
+        post_processing = ConfigManager.get_config_section('post_processing')
+        if post_processing.get('remove_trailing_period') and mark == '.':
+            mark = ''
+        self._closing = mark + (' ' if post_processing.get('add_trailing_space') else '')
+        if self._closing:
+            self._type(self._closing)
 
     def _emit_confirmed(self, confirmed, final=False, release=False):
         """Emit the text half of a (start, end, text) tuple, if there is any.
@@ -724,6 +787,9 @@ class StreamingASRThread(QThread):
 
         ``release`` types what SpokenText holds as the possible start of a
         command: the speaker paused, so the command is not coming.
+
+        After a pause, the text either revises what the pause typed or, if the
+        user went elsewhere meanwhile, starts a new sentence there.
         """
         text = confirmed[2] if confirmed and len(confirmed) > 2 else ''
         text = self._spoken.feed(text)
@@ -736,12 +802,27 @@ class StreamingASRThread(QThread):
         if text and not self._emitted_any:
             text = text.lstrip()
 
+        elsewhere = self._paused and self._cursor.moved
+        if elsewhere:
+            text = text.lstrip() if post_processing.get('remove_capitalization') \
+                else as_new_sentence(text)
+        if final and not text.strip() and (self._closing or elsewhere):
+            return  # the pause has already closed the dictation
+
         if final:
             if post_processing.get('remove_trailing_period') and text.endswith('.'):
                 text = text[:-1]
             if post_processing.get('add_trailing_space') and (text or self._emitted_any):
                 text += ' '
 
+        if not text:
+            return
+        if self._closing and not elsewhere:
+            text = retype(self._closing, text)
+        self._paused, self._closing = False, ''
+        self._type(text)
+
+    def _type(self, text):
         if not text:
             return
         self._emitted_any = True

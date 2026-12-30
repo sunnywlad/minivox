@@ -195,6 +195,10 @@ recording_options:
     value: 12
     type: int
     description: "Continuous mode only. Hard ceiling on the streaming decoder's rolling buffer. Segment trimming only fires on a completed segment, which a long sentence may never produce; past this many seconds the buffer is cut at the last confirmed word (the pending words are forced out first if needed)."
+  pause_seconds:
+    value: 2.0
+    type: float
+    description: "Continuous mode only. After this much silence the sentence is closed on screen, with the mark the model proposes. If you go on with the same sentence at the same place, the mark is taken back."
   tail_flush_seconds:
     value: 4
     type: int

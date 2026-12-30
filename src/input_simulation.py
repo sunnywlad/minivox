@@ -2,9 +2,10 @@ import subprocess
 import os
 import signal
 import time
-from pynput.keyboard import Controller as PynputController
+from pynput.keyboard import Controller as PynputController, Key as PynputKey
 
 from focused_app import TERMINALS, focused_app
+from typed_text import split_erasures
 from utils import ConfigManager
 
 def run_command_or_exit_on_failure(command):
@@ -58,38 +59,45 @@ class InputSimulator:
         Simulate typing the given text with the specified interval between keystrokes.
 
         Args:
-            text (str): The text to type.
+            text (str): The text to type, after one ERASE per character to take back.
         """
+        erased, text = split_erasures(text)
         interval = ConfigManager.get_config_value('post_processing', 'writing_key_press_delay')
         if self.input_method == 'pynput':
-            self._typewrite_pynput(text, interval)
+            self._typewrite_pynput(erased, text, interval)
         elif self.input_method == 'ydotool':
-            self._typewrite_ydotool(text, interval)
+            self._typewrite_ydotool(erased, text, interval)
         elif self.input_method == 'dotool':
-            self._typewrite_dotool(text, interval)
+            self._typewrite_dotool(erased, text, interval)
 
-    def _typewrite_pynput(self, text, interval):
+    def _typewrite_pynput(self, erased, text, interval):
         """
         Simulate typing using pynput.
 
         Args:
+            erased (int): How many characters to take back first.
             text (str): The text to type.
             interval (float): The interval between keystrokes in seconds.
         """
-        for char in text:
+        for char in [PynputKey.backspace] * erased + list(text):
             self.keyboard.press(char)
             self.keyboard.release(char)
             time.sleep(interval)
 
-    def _typewrite_ydotool(self, text, interval):
+    def _typewrite_ydotool(self, erased, text, interval):
         """
         Simulate typing using ydotool.
 
         Args:
+            erased (int): How many characters to take back first.
             text (str): The text to type.
             interval (float): The interval between keystrokes in seconds.
         """
         cmd = "ydotool"
+        if erased:
+            run_command_or_exit_on_failure([cmd, "key"] + ["14:1", "14:0"] * erased)
+        if not text:
+            return
         run_command_or_exit_on_failure([
             cmd,
             "type",
@@ -99,17 +107,19 @@ class InputSimulator:
             text,
         ])
 
-    def _typewrite_dotool(self, text, interval):
+    def _typewrite_dotool(self, erased, text, interval):
         """
         Simulate typing using dotool.
 
         Args:
+            erased (int): How many characters to take back first.
             text (str): The text to type.
             interval (float): The interval between keystrokes in seconds.
         """
         assert self.dotool_process and self.dotool_process.stdin
         delay = float(interval or 0.0)
         self.dotool_process.stdin.write(f"typedelay {delay * 1000}\n")
+        self.dotool_process.stdin.write("key backspace\n" * erased)
         # A line break is a key of its own: dotool reads one command per line.
         lines = text.split('\n')
         newline_key = self._newline_key() if len(lines) > 1 else None
@@ -124,7 +134,7 @@ class InputSimulator:
         # character (default typehold is 0ms, plus minimal uinput/modifier overhead).
         now = time.monotonic()
         per_char = delay + 0.002
-        self._dotool_done_at = max(now, self._dotool_done_at) + len(text) * per_char
+        self._dotool_done_at = max(now, self._dotool_done_at) + (erased + len(text)) * per_char
 
     @staticmethod
     def _newline_key():
