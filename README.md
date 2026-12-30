@@ -11,7 +11,7 @@
 | ⌨️ **Live typing** | Words appear in any application while you speak |
 | 🔒 **Private** | Nothing leaves your computer |
 | ⏸️ **Pauses** | The sentence closes when you stop, and reopens if you go on |
-| ✨ **Correction** | One key punctuates the last dictation and drops false starts |
+| ✨ **Correction** | One key punctuates the last dictation, fixes its grammar and drops false starts |
 | 🧑 **Agreement** | *Je suis content* or *contente*: you choose |
 | 📖 **Your words** | Names, corrections, and short phrases that write long texts |
 | 🗣️ **Voice formatting** | *À la ligne*, *ouvre les guillemets*... |
@@ -36,7 +36,7 @@ cd minivox
 ./install.sh
 ```
 
-Add `--with-correction` for the correction key (660 MB more). The script tells you if something
+Add `--with-correction` for the correction key (690 MB more). The script tells you if something
 is missing, such as [dotool](https://git.sr.ht/~geb/dotool), which does the typing.
 
 ## Use
@@ -68,7 +68,7 @@ A fork of [WhisperWriter](https://github.com/savbell/whisper-writer) by savbell.
 | [whisper_streaming](https://github.com/ufal/whisper_streaming) | Live decoding method | MIT |
 | [Talksify](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf) | Correction model | Apache 2.0 |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | Runs the correction model | MIT |
-| [Grammalecte](https://grammalecte.net) | French dictionary | MPL 2.0 |
+| [Grammalecte](https://grammalecte.net) | French grammar and dictionary | GPL v3, MPL 2.0 |
 
 ## Licence
 

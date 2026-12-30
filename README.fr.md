@@ -11,7 +11,7 @@
 | ⌨️ **En direct** | Les mots s'écrivent dans toute application pendant que vous parlez |
 | 🔒 **Privé** | Rien ne quitte votre ordinateur |
 | ⏸️ **Pauses** | La phrase se ferme quand vous vous arrêtez, et se rouvre si vous continuez |
-| ✨ **Correction** | Une touche ponctue la dernière dictée et retire les faux départs |
+| ✨ **Correction** | Une touche ponctue la dernière dictée, corrige sa grammaire et retire les faux départs |
 | 🧑 **Accord** | *Je suis content* ou *contente* : vous choisissez |
 | 📖 **Vos mots** | Noms, corrections, et phrases courtes qui en écrivent de longues |
 | 🗣️ **Mise en forme à la voix** | *À la ligne*, *ouvre les guillemets*... |
@@ -36,7 +36,7 @@ cd minivox
 ./install.sh
 ```
 
-Ajoutez `--with-correction` pour la touche de correction (660 Mo de plus). Le script signale ce qui
+Ajoutez `--with-correction` pour la touche de correction (690 Mo de plus). Le script signale ce qui
 manque, comme [dotool](https://git.sr.ht/~geb/dotool), qui tape le texte.
 
 ## Utiliser

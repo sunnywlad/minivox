@@ -171,6 +171,11 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
   [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
   tourne dans [llama.cpp](https://github.com/ggml-org/llama.cpp) le temps d'un
   texte : 3 à 10 s et 850 Mo, rendus ensuite.
+- **Grammaire**, aussi sur F8 : [Grammalecte](https://grammalecte.net) relit après
+  le petit modèle, en une demi-seconde. Une dictée se trompe de lettres plus que
+  de sons : seules les corrections qui se prononcent pareil sont gardées (« les
+  thé » devient « les thés », mais « pull request » ne devient pas « poule »). Sur
+  3 307 mots dictés, 9 corrections, dont une ou deux discutables.
 - **Accord avec celui qui parle** : « déçu » et « déçue » s'entendent pareil. Une
   règle, et non un modèle, accorde ce qui suit « je suis », « je me sens »... Sur
   sept phrases d'essai, Talksify et LFM2.5 1.2B n'en ont corrigé aucune ; la

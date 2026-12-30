@@ -66,6 +66,10 @@ class SpokenText:
     def holding(self):
         return bool(self._held)
 
+    def closing(self, mark):
+        """What is left of ``mark`` if the text ends here; none after a line break."""
+        return self._mark_after(self._after, mark) if mark and self._after else mark
+
     def release(self):
         """What is still held, typed as it was spoken."""
         return self._filter('', final=True)

@@ -254,6 +254,10 @@ post_processing:
     value: null
     type: str
     description: "Path to the cleanup model (.gguf)."
+  grammar_dir:
+    value: models/cleanup/grammalecte
+    type: str
+    description: "Folder of Grammalecte, the French grammar checker run after the cleanup model. Skipped when the folder is missing."
   snippets_file:
     value: snippets.txt
     type: str

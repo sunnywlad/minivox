@@ -1120,15 +1120,18 @@ def test_dictation_history():
 
 def test_a_pause_closes_the_sentence(config_manager, streaming_asr):
     """Closed on screen during a pause, reopened only where it was typed."""
+    from spoken_text import LINES, SpokenText
     from typed_text import CursorGuard, join_typed
 
-    def dictate(mark, following, click=False, watching=True, final=False, period=True):
+    def dictate(mark, following, click=False, watching=True, final=False, period=True,
+                begins=' La fin'):
         configure(config_manager, {
             ('post_processing', 'remove_trailing_period'): not period})
         cursor, typed = CursorGuard(watching), []
         thread = streaming_asr.StreamingASRThread(None, cursor)
         thread.resultSignal.connect(lambda text: (typed.append(text), cursor.text_typed()))
-        thread._emit_confirmed((0, 1, ' La fin'))
+        thread._spoken = SpokenText(LINES)
+        thread._emit_confirmed((0, 1, begins))
         thread._close_sentence(types.SimpleNamespace(
             transcript_buffer=types.SimpleNamespace(closing_mark=mark)))
         paused = join_typed(typed)
@@ -1154,6 +1157,11 @@ def test_a_pause_closes_the_sentence(config_manager, streaming_asr):
     assert dictate('.', '. Quand', watching=False) == ('La fin', 'La fin. Quand')
     assert dictate('.', '', watching=False, final=True) == ('La fin', 'La fin ')
     assert dictate('.', '. Quand', period=False) == ('La fin ', 'La fin. Quand')
+    # A line break needs neither a mark nor a space after it.
+    line = ' La fin à la ligne'
+    assert dictate('.', '. quand', begins=line) == ('La fin\n', 'La fin\nQuand')
+    assert dictate('.', '.', final=True, begins=line) == ('La fin\n', 'La fin\n')
+    assert dictate('', '', final=True, begins=line) == ('La fin\n', 'La fin\n')
     configure(config_manager)
     print('  ok  a pause types the mark, the next words may take it back')
 
@@ -1184,6 +1192,28 @@ def test_words_agree_with_the_speaker():
     assert woman.continue_text('Je suis', ' déçu.') == ' déçue.'
     assert woman.continue_text('Je suis déçu', ' de toi') == ' de toi'
     print('  ok  the words about the speaker agree, the others are left alone')
+
+
+def test_grammar_keeps_what_sounds_the_same():
+    from grammar import correct_line
+
+    def corrected(line, wrong, suggestion, kind='conf', rule=''):
+        start = line.index(wrong)
+        return correct_line(line, lambda _: [{
+            'nStart': start, 'nEnd': start + len(wrong), 'sType': kind, 'sRuleId': rule,
+            'aSuggestions': [suggestion]}])
+
+    assert corrected('Sa marche.', 'Sa', 'Ça') == 'Ça marche.'
+    for wrong, right in (('thé', 'thés'), ('imposée', 'imposé'), ('ai', 'aie'),
+                         ('et bien', 'eh bien'), ('allé', 'aller'), ('ces', 'ses'),
+                         ('quel', 'quelle'), ('parle', 'parlent')):
+        assert corrected(f'x {wrong} y', wrong, right) == f'x {right} y', (wrong, right)
+    for heard, guess in (('pull', 'poule'), ('une', 'un'), ('avoie', 'avoyer'),
+                         ('petit', 'petite'), ('travaillera', 'travaille')):
+        assert corrected(f'x {heard} y', heard, guess) == f'x {heard} y', (heard, guess)
+    assert corrected('Fin. on', 'on', 'On', 'maj', 'majuscule_après_point') == 'Fin. On'
+    assert corrected('en français', 'français', 'Français', 'maj', 'x') == 'en français'
+    print('  ok  only corrections that sound the same are kept')
 
 
 def test_only_the_user_moves_the_cursor():
@@ -1477,6 +1507,7 @@ def main():
         ('a pause closes the sentence',
          lambda: test_a_pause_closes_the_sentence(config_manager, streaming_asr)),
         ('words agree with the speaker', test_words_agree_with_the_speaker),
+        ('grammar keeps what sounds the same', test_grammar_keeps_what_sounds_the_same),
         ('only the user moves the cursor', test_only_the_user_moves_the_cursor),
         ('a tap is a short still touch', test_a_tap_is_a_short_still_touch),
         ('the keyboard is listened to once', test_the_keyboard_is_listened_to_once),

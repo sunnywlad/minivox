@@ -8,6 +8,7 @@ from PyQt5.QtCore import QObject, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
 
+import grammar
 from agreement import Agreement
 from dictation_history import DictationHistory, copy_to_clipboard
 from key_listener import KeyListener
@@ -47,9 +48,12 @@ class CleanupThread(QThread):
         try:
             text = clean(self._text, self._options.get('cleanup_server'),
                          self._options.get('cleanup_model'))
+            grammar_dir = self._options.get('grammar_dir')
+            if grammar_dir and os.path.isdir(grammar_dir):
+                text = grammar.correct(text, grammar_dir)
             agreement = Agreement.from_config(self._options)
             self.done.emit(agreement.apply(text) if agreement else text)
-        except CleaningError as error:
+        except (CleaningError, grammar.GrammarError) as error:
             self.failed.emit(str(error))
 
 

@@ -432,8 +432,8 @@ class StreamingASRThread(QThread):
             self._producer = threading.Thread(target=self._produce,
                                               name='ww-audio-producer',
                                               daemon=True)
+            self._emit_status('starting')  # before the microphone can answer
             self._producer.start()
-            self._emit_status('starting')
             completed_cleanly = self._consume(online)
         except Exception:
             traceback.print_exc()
@@ -789,10 +789,11 @@ class StreamingASRThread(QThread):
         self._paused = True
         if not self._cursor.can_erase:
             return
+        mark = self._spoken.closing(mark)
         post_processing = ConfigManager.get_config_section('post_processing')
         if post_processing.get('remove_trailing_period') and mark == '.':
             mark = ''
-        self._closing = mark + (' ' if post_processing.get('add_trailing_space') else '')
+        self._closing = mark + self._trailing_space(post_processing)
         if self._closing:
             self._type(self._closing)
 
@@ -843,8 +844,8 @@ class StreamingASRThread(QThread):
         if final:
             if post_processing.get('remove_trailing_period') and text.endswith('.'):
                 text = text[:-1]
-            if post_processing.get('add_trailing_space') and (text or self._emitted_any):
-                text += ' '
+            if text or self._emitted_any:
+                text += self._trailing_space(post_processing)
 
         if not text:
             return
@@ -852,6 +853,11 @@ class StreamingASRThread(QThread):
             text = retype(self._closing, text)
         self._paused, self._closing = False, ''
         self._type(text)
+
+    def _trailing_space(self, post_processing):
+        """What separates this text from the next; a line break already does."""
+        wanted = post_processing.get('add_trailing_space') and not self._recent.endswith('\n')
+        return ' ' if wanted else ''
 
     def _type(self, text):
         if not text:

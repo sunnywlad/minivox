@@ -165,6 +165,11 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
   [Talksify 0.8B](https://huggingface.co/garret2k2/talksify-qwen35-0.8b-gguf)
   runs in [llama.cpp](https://github.com/ggml-org/llama.cpp) for one text at a
   time: 3 to 10 s and 850 MB, given back afterwards.
+- **Grammar**, also on F8: [Grammalecte](https://grammalecte.net) reads the text
+  after the small model, in half a second. Dictation gets letters wrong more than
+  sounds, so only corrections that sound the same are kept ("les thé" becomes
+  "les thés", but "pull request" does not become "poule"). Over 3,307 dictated
+  words: 9 corrections, one or two of them debatable.
 - **Agreement with the speaker**: French "déçu" and "déçue" sound the same. A
   rule, not a model, agrees what follows "je suis", "je me sens"... On seven test
   sentences Talksify and LFM2.5 1.2B fixed none; the rule fixed them all, and
