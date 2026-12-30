@@ -134,11 +134,42 @@ Alyra
 MRN :1.0
 ```
 
+#### Troisième moteur : TinyASR
+
+[TinyASR](https://github.com/dkaraush/tinyasr) (Telegram, Rust, int4) remplace
+Parakeet quand la mémoire ou le processeur manquent. Mesuré le 30/12/2026 sur
+le même portable, déjà chargé par d'autres programmes, avec la boucle de
+l'application rejouée sur 12 enregistrements réels (463 s) :
+
+| | Parakeet v3 int8, 4 fils | TinyASR, 2 fils |
+|---|---|---|
+| Retard médian / 9 mots sur 10 | 7,0 s / 19,3 s | 2,1 s / 3,6 s |
+| Processeur par seconde de son | 4,35 s | 1,35 s |
+| Pic mémoire du moteur | 1 338 Mo | 155 Mo |
+
+En français, les textes se valent (environ 1 % de mots faux de part et d'autre,
+jugés à la main). TinyASR ponctue mieux. Il ne transcrit qu'une langue à la
+fois : une phrase en anglais dictée au milieu du français est perdue ou déformée.
+
+```bash
+scripts/tinyasr/build.sh   # demande git, curl et cargo
+```
+
+Puis, dans la configuration : `engine: tinyasr`, `cpu_threads: 2`,
+`min_chunk_seconds: 1.0`, `buffer_trimming_seconds: 6`, `max_buffer_seconds: 12`.
+
+**Vocabulaire.** « Add a Word... », dans le menu de l'icône, ajoute un terme à
+`hotwords.txt` et, au besoin, une correction `entendu = écrit` à
+`corrections.txt`. Avec TinyASR, les deux servent dès la dictée suivante, sans
+redémarrage ; Parakeet lit `hotwords.txt` au démarrage et ignore les
+corrections. 171 termes ont été essayés sans ralentissement. Évitez les termes
+qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
+
 #### Nouvelles options
 
 | Option | Rôle | Valeur retenue |
 |---|---|---|
-| `local.engine` | `whisper` ou `parakeet` ; seul le moteur choisi est chargé | `parakeet` |
+| `local.engine` | `whisper`, `parakeet` ou `tinyasr` ; seul le moteur choisi est chargé | `parakeet` |
 | `local.parakeet_model_dir` | dossier du modèle | `models/sherpa-onnx-…` |
 | `local.parakeet_hotwords_file` | vocabulaire à favoriser ; vide = pas de biais | `hotwords.txt` |
 | `local.parakeet_hotwords_score` | force du biais | `2.0` |
@@ -154,7 +185,7 @@ Avec `engine: whisper`, revenez à `min_chunk_seconds: 3.0`,
 - Un doublon occasionnel aux jonctions entre fenêtres, surtout en début de
   session.
 - Les noms composés collés sortent parfois en deux mots (« Whisper Writer »).
-- `scripts/test_streaming_asr.py` teste la mécanique (14 vérifications), pas la
+- `scripts/test_streaming_asr.py` teste la mécanique (16 vérifications), pas la
   qualité de transcription.
 - Le micro peut se bloquer (flux arrêté, ou signal mort). Les journaux
   `Audio stall` et `level` de l'application et la sonde de `debug-tools/`
@@ -265,11 +296,41 @@ Alyra
 MRN :1.0
 ```
 
+#### Third engine: TinyASR
+
+[TinyASR](https://github.com/dkaraush/tinyasr) (Telegram, Rust, int4) replaces
+Parakeet when memory or CPU is short. Measured on 2026-12-30 on the same
+laptop, already busy with other programs, replaying the app's loop over 12 real
+recordings (463 s):
+
+| | Parakeet v3 int8, 4 threads | TinyASR, 2 threads |
+|---|---|---|
+| Lag, median / 90th percentile | 7.0 s / 19.3 s | 2.1 s / 3.6 s |
+| CPU per second of audio | 4.35 s | 1.35 s |
+| Engine peak memory | 1,338 MB | 155 MB |
+
+French accuracy is on par (about 1% wrong words each, judged by hand), and
+TinyASR punctuates better. It transcribes one language at a time: an English
+sentence spoken in the middle of French is lost or garbled.
+
+```bash
+scripts/tinyasr/build.sh   # needs git, curl and cargo
+```
+
+Then set `engine: tinyasr`, `cpu_threads: 2`, `min_chunk_seconds: 1.0`,
+`buffer_trimming_seconds: 6` and `max_buffer_seconds: 12`.
+
+**Vocabulary.** "Add a Word...", in the tray menu, adds a term to `hotwords.txt`
+and, if needed, a `heard = written` correction to `corrections.txt`. With
+TinyASR both apply from the next dictation on, without a restart; Parakeet reads
+`hotwords.txt` at startup and ignores corrections. 171 terms were tried with no
+slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
+
 #### New options
 
 | Option | Purpose | Chosen value |
 |---|---|---|
-| `local.engine` | `whisper` or `parakeet`; only the chosen engine is loaded | `parakeet` |
+| `local.engine` | `whisper`, `parakeet` or `tinyasr`; only the chosen engine is loaded | `parakeet` |
 | `local.parakeet_model_dir` | model folder | `models/sherpa-onnx-…` |
 | `local.parakeet_hotwords_file` | vocabulary to favour; empty = no bias | `hotwords.txt` |
 | `local.parakeet_hotwords_score` | bias strength | `2.0` |
@@ -284,7 +345,7 @@ With `engine: whisper`, go back to `min_chunk_seconds: 3.0`,
 
 - An occasional duplicate at window joins, mostly at session start.
 - Glued compound names sometimes come out as two words ("Whisper Writer").
-- `scripts/test_streaming_asr.py` checks the mechanics (14 checks), not
+- `scripts/test_streaming_asr.py` checks the mechanics (16 checks), not
   transcription quality.
 - The microphone can lock up (stream stopped, or dead signal). The app's
   `Audio stall` and `level` log lines and the probe in `debug-tools/` tell the

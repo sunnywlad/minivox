@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMess
 from key_listener import KeyListener
 from result_thread import ResultThread
 from streaming_asr import StreamingASRThread
+from ui.add_word_dialog import AddWordDialog
 from ui.main_window import MainWindow
 from ui.settings_window import SettingsWindow
 from ui.status_window import StatusWindow
@@ -82,6 +83,13 @@ class WhisperWriterApp(QObject):
         settings_action = QAction('Open Settings', self.app)
         settings_action.triggered.connect(self.settings_window.show)
         tray_menu.addAction(settings_action)
+
+        self.add_word_dialog = AddWordDialog(
+            ConfigManager.get_config_value('model_options', 'local', 'parakeet_hotwords_file'),
+            ConfigManager.get_config_value('model_options', 'local', 'corrections_file'))
+        add_word_action = QAction('Add a Word...', self.app)
+        add_word_action.triggered.connect(self.add_word_dialog.show)
+        tray_menu.addAction(add_word_action)
 
         exit_action = QAction('Exit', self.app)
         exit_action.triggered.connect(self.exit_app)
