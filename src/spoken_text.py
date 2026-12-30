@@ -24,6 +24,13 @@ MARKS = {
 }
 LINES = {'à la ligne': '\n', 'nouvelle ligne': '\n', 'nouveau paragraphe': '\n\n'}
 
+# After these words, the line commands are only being talked about: "le retour à
+# la ligne", "une nouvelle ligne". A pause or a mark in between makes a command.
+_TALKING_ABOUT_LINES = frozenset(
+    'aller passer revenir retourner retour retours dire mot mots commande '
+    'le la les un une des de du ce cette chaque'.split())
+
+_OPENING_QUOTE = ' «'
 _CLOSING = (' »', ')')
 _GLUED_TO_NEXT = (' (', '\n', '\n\n')
 _STARTS_SENTENCE = ('\n', '\n\n', ' ?', ' !')
@@ -97,7 +104,10 @@ class SpokenText:
                 continue
             start = i + bool(mark)
             size, written = self._match(tokens, start)
-            if size:
+            if size and not mark and self._only_mentioned(written):
+                out.extend(map(self._word, tokens[i:i + size]))
+                i += size
+            elif size:
                 i = start + size
                 out.append(self._command(mark, written))
             elif not final and self._may_begin(tokens, start):
@@ -114,6 +124,11 @@ class SpokenText:
             if written is not None:
                 return size, written
         return 0, None
+
+    def _only_mentioned(self, written):
+        """A line command that is part of the sentence, or quoted."""
+        return written in LINES.values() and (
+            self._last_word in _TALKING_ABOUT_LINES or self._after == _OPENING_QUOTE)
 
     def _may_begin(self, tokens, start):
         rest = phrase_key(' '.join(tokens[start:]))

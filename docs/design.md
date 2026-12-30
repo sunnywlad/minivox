@@ -153,7 +153,8 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
   (`newline_key_elsewhere`) in other windows. The focused window is told by
   GNOME accessibility; one it does not list, such as Firefox, is taken for a
   terminal only if a terminal of that kind is running. The clipboard is never
-  touched.
+  touched. "Le retour à la ligne" or "une nouvelle ligne" stay words, and so
+  does a line command dictated between quotation marks.
 - **Snippets**: one `spoken phrase = typed text` line each in `snippets.txt`
   (git-ignored), re-read at each dictation.
 - **Doubled words**: "dans une une page" loses its double (small words only).

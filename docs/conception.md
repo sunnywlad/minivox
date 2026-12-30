@@ -158,7 +158,8 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
   (`newline_key_elsewhere`) ailleurs. La fenêtre active est reconnue par
   l'accessibilité de GNOME ; celle qu'elle ne voit pas, comme Firefox, n'est
   prise pour un terminal que si un terminal de ce genre est ouvert. Le
-  presse-papiers n'est jamais touché.
+  presse-papiers n'est jamais touché. « Le retour à la ligne » ou « une nouvelle
+  ligne » restent des mots, comme une commande de ligne dictée entre guillemets.
 - **Textes types** : une ligne `phrase dite = texte tapé` par texte dans
   `snippets.txt` (ignoré par git), relu à chaque dictée.
 - **Mots doublés** : « dans une une page » perd son doublon (petits mots
