@@ -33,9 +33,11 @@ Run with the system Python (the project venv is Windows-only):
 
 import os
 import sys
+import tempfile
 import threading
 import time
 import types
+import wave
 
 import numpy as np
 
@@ -166,6 +168,7 @@ class _Mic:
         cls.opens = 0
         cls.closes = 0
         cls.exhausted = threading.Event()
+        cls.wake_up = 0.0
 
 
 class _StubInputStream:
@@ -193,6 +196,7 @@ class _StubInputStream:
         signal = _Mic.signal
         period = (self.blocksize / float(self.samplerate)) / _Mic.speed
         index = 0
+        time.sleep(_Mic.wake_up)
         while not self._stop.is_set() and index < len(signal):
             block = signal[index:index + self.blocksize]
             index += self.blocksize
@@ -1057,6 +1061,56 @@ def test_fragment_spacing_is_left_to_the_model(config_manager, streaming_asr):
     print(f'  ok  fragments concatenate verbatim: {typed!r}')
 
 
+def test_nothing_is_skipped_when_the_microphone_wakes_up_late(config_manager,
+                                                              streaming_asr):
+    """Speech from the very first frame: only a prompt microphone may skip some."""
+    pushed = {}
+    for wake_up in (0.0, 0.3):
+        reset_state()
+        configure(config_manager)
+        _Mic.load(build_signal([1200], 16000, 600, lead_in_ms=0), speed=1.0)
+        _Mic.wake_up = wake_up
+        thread = make_thread(streaming_asr, _StubWhisperModel())
+        statuses = []
+        thread.statusSignal.connect(statuses.append)
+        thread.start()
+        assert _Mic.exhausted.wait(10), 'the microphone never finished'
+        thread.stop()
+        assert thread.wait(10000), 'the thread did not finish'
+        assert statuses[:2] == ['starting', 'listening'], statuses
+        pushed[wake_up] = thread.pushed_samples
+    skipped = int(streaming_asr.KEY_CLICK_SKIP_SECONDS * 16000)
+    assert pushed[0.3] - pushed[0.0] == skipped, pushed
+    print('  ok  a microphone waking up late loses nothing more to the click skip')
+
+
+def test_dictations_are_kept_only_on_request(config_manager, streaming_asr):
+    """The kept sound is the whole session; the kept text is what was typed."""
+    signal = build_signal([900, 900], 16000, 600)
+    with tempfile.TemporaryDirectory() as folder:
+        for target in (None, folder):
+            reset_state()
+            configure(config_manager,
+                      {('recording_options', 'save_dictations_dir'): target})
+            _Mic.load(signal, speed=4.0)
+            thread = make_thread(streaming_asr, _StubWhisperModel())
+            thread.start()
+            assert _Mic.exhausted.wait(10), 'the microphone never finished'
+            time.sleep(0.2)
+            thread.stop()
+            assert thread.wait(10000), 'the thread did not finish'
+            if target is None:
+                assert not os.listdir(folder), 'a dictation was kept without asking'
+        config_manager.set_config_value(None, 'recording_options', 'save_dictations_dir')
+        sound, text = (next(name for name in os.listdir(folder) if name.endswith(kind))
+                       for kind in ('.wav', '.txt'))
+        with wave.open(os.path.join(folder, sound)) as kept:
+            assert abs(kept.getnframes() - len(signal)) <= 480, kept.getnframes()
+        with open(os.path.join(folder, text), encoding='utf-8') as kept:
+            assert kept.read().strip() == ''.join(LOG).strip()
+    print('  ok  sound and text kept when asked, nothing otherwise')
+
+
 def _wait_for(predicate, timeout):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -1186,6 +1240,12 @@ def main():
         ('re-decoding neither doubles words nor loses marks',
          lambda: test_redecoding_neither_doubles_words_nor_loses_marks(real_vendor)),
         ('vocabulary', test_vocabulary),
+        ('nothing is skipped when the microphone wakes up late',
+         lambda: test_nothing_is_skipped_when_the_microphone_wakes_up_late(
+             config_manager, streaming_asr)),
+        ('dictations are kept only on request',
+         lambda: test_dictations_are_kept_only_on_request(
+             config_manager, streaming_asr)),
         ('Parakeet word timing rules',
          lambda: test_parakeet_word_timing_rules(config_manager, streaming_asr)),
         ('a stuck tail still flushes after a mid-session trim',

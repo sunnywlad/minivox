@@ -78,7 +78,8 @@ class StatusWindow(BaseWindow):
 
         The legacy modes alternate 'recording' and 'transcribing' because they
         genuinely do one then the other. Streaming mode does both at once and
-        never stops listening, so it reports a single honest state: 'listening',
+        never stops listening, so it reports a single honest state: 'listening'
+        ('starting' until the microphone delivers its first sound),
         or 'listening:<n>' when the decoder is n seconds behind the microphone.
         """
         if status == 'recording':
@@ -88,6 +89,11 @@ class StatusWindow(BaseWindow):
         elif status == 'transcribing':
             self.icon_label.setPixmap(self.pencil_pixmap)
             self.status_label.setText('Transcribing...')
+        elif status == 'starting':
+            # The microphone is waking up: what is said now would be lost.
+            self.icon_label.setPixmap(self.microphone_pixmap)
+            self.status_label.setText('Wait...')
+            self.show()
         elif status.split(':')[0] in ('listening', 'draining'):
             state, _, behind = status.partition(':')
             listening = state == 'listening'

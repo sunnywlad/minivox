@@ -37,6 +37,7 @@ import sounddevice as sd
 import webrtcvad
 from PyQt5.QtCore import QThread, QMutex, pyqtSignal
 
+from dictation_recorder import DictationRecorder
 from parakeet_asr import ParakeetASR, is_parakeet
 from tinyasr_asr import TinyASR, TinyModel
 from transcription import decode_temperatures
@@ -54,8 +55,10 @@ FRAME_SIZE = int(SAMPLE_RATE * FRAME_DURATION_MS / 1000)
 # Audio kept ahead of the first speech frame so no syllable is clipped.
 PREROLL_FRAMES = 10  # 300 ms
 
-# Frames skipped once at session start so the activation key click is not
-# mistaken for speech. Per session, not per segment: the stream never reopens.
+# Time after opening the microphone during which sound is ignored, so the
+# activation key click is not mistaken for speech. Counted from the opening, not
+# from the first frame: a suspended microphone takes about 0.5 s to wake up, and
+# by then the click is long gone and the user may already be speaking.
 KEY_CLICK_SKIP_SECONDS = 0.15
 
 # When no new audio has arrived for this long, run one more process_iter on the
@@ -251,7 +254,7 @@ class StreamingASRThread(QThread):
     """Consumer thread owning a persistent microphone and one OnlineASRProcessor.
 
     Signals:
-        statusSignal: 'listening', 'listening:<seconds behind>', 'idle', 'error'.
+        statusSignal: 'starting', 'listening', 'listening:<seconds behind>', 'idle', 'error'.
         resultSignal: one block of newly *confirmed* text, in spoken order.
         sessionFinished: emitted once after a normal stop finishes draining the tail.
     """
@@ -271,6 +274,7 @@ class StreamingASRThread(QThread):
         self._stop_producer = threading.Event()
         self._abort = threading.Event()
         self._producer = None
+        self._recorder = None  # set by run() when dictations are kept on disk
 
         # Guarded by self.mutex.
         self.mutex = QMutex()
@@ -362,11 +366,12 @@ class StreamingASRThread(QThread):
                 f'Streaming ASR ready ({type(asr).__name__}, language={language}, '
                 f'buffer trimming at {trimming_seconds}s).')
 
+            self._recorder = DictationRecorder.from_config(recording_options, SAMPLE_RATE)
             self._producer = threading.Thread(target=self._produce,
                                               name='ww-audio-producer',
                                               daemon=True)
             self._producer.start()
-            self._emit_status('listening')
+            self._emit_status('starting')
             completed_cleanly = self._consume(online)
         except Exception:
             traceback.print_exc()
@@ -377,6 +382,8 @@ class StreamingASRThread(QThread):
                 self._producer.join(timeout=2.0)
                 if self._producer.is_alive():
                     ConfigManager.console_print('Audio producer did not stop within 2s.')
+            if self._recorder is not None:
+                self._recorder.close()
             self._emit_status('idle')
             if completed_cleanly:
                 self.sessionFinished.emit()
@@ -726,6 +733,8 @@ class StreamingASRThread(QThread):
         if not text:
             return
         self._emitted_any = True
+        if self._recorder is not None:
+            self._recorder.add_text(text)
         self.resultSignal.emit(text)
 
     # ------------------------------------------------------------------
@@ -747,6 +756,8 @@ class StreamingASRThread(QThread):
 
         vad = webrtcvad.Vad(2)  # 0 to 3, 3 being the most aggressive
         frames_to_skip = int(KEY_CLICK_SKIP_SECONDS * 1000 / FRAME_DURATION_MS)
+        opened_at = time.time()
+        hearing = False  # True once the microphone has delivered its first frame
         speech_active = False
         silent_frame_count = 0
         preroll = []
@@ -798,6 +809,14 @@ class StreamingASRThread(QThread):
                         last_data_at = time.time()
                         reopens = 0
                         data_ready.clear()
+                        if not hearing:
+                            hearing = True
+                            wake_up = last_data_at - opened_at
+                            if wake_up >= KEY_CLICK_SKIP_SECONDS:
+                                frames_to_skip = 0
+                            ConfigManager.console_print(
+                                f'First sound {wake_up:.2f}s after opening the microphone.')
+                            self._emit_status('listening')
 
                         while True:
                             with buffer_lock:
@@ -807,6 +826,8 @@ class StreamingASRThread(QThread):
                                 del sample_buffer[:frame_bytes]
 
                             frame = np.frombuffer(raw, dtype=np.int16)
+                            if self._recorder is not None:
+                                self._recorder.add_sound(raw)
 
                             if frames_to_skip > 0:
                                 frames_to_skip -= 1

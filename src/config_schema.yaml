@@ -175,6 +175,10 @@ recording_options:
     value: 30
     type: int
     description: "IGNORED. Left in place so existing config files still load. It belonged to the old continuous pipeline, which cut audio into fixed segments; streaming mode never cuts, so there is nothing for it to bound."
+  save_dictations_dir:
+    value: null
+    type: str
+    description: "Streaming mode only. Folder where each dictation is kept, sound (.wav) and typed text (.txt), to build a benchmark from real use. Empty = nothing is kept."
   min_chunk_seconds:
     value: 2.0
     type: float
