@@ -1,8 +1,8 @@
 """The pill: a small mark on the screen while MiniVox works.
 
 One drawing per state, and words only when something is wrong or answered. The
-bars follow the voice, so a microphone that hears nothing shows it. It starts at
-the bottom of the screen, and stays wherever it is dragged.
+bars follow the voice, so a microphone that hears nothing shows it. It starts near
+the top left corner of the screen, and stays wherever it is dragged.
 """
 
 import time
@@ -16,7 +16,7 @@ from ui.theme import ALERT, VOICE, WAIT, current_theme
 
 HEIGHT, BARE_WIDTH = 40, 56
 MARGIN = 8           # room around the pill for its shadow
-ABOVE_SCREEN_BOTTOM = 72
+FROM_LEFT = 36       # its usual place, at the top of the screen
 ICON = 20
 BAR_SHARES = (0.45, 0.85, 1.0, 0.6)
 LATE_SECONDS = 5     # behind the voice by less, there is nothing to tell
@@ -102,9 +102,8 @@ class StatusWindow(QWidget):
     def _place(self):
         """Move to the chosen place, or as near as the screen allows."""
         if self._centre is None:
-            screen = QApplication.primaryScreen().geometry()
-            self.move(screen.x() + (screen.width() - self.width()) // 2,
-                      screen.y() + screen.height() - self.height() - ABOVE_SCREEN_BOTTOM)
+            free = QApplication.primaryScreen().availableGeometry()
+            self.move(free.left() + FROM_LEFT, free.top())
             return
         # The screen it was dropped on may be gone since.
         screen = QApplication.screenAt(self._centre) or QApplication.primaryScreen()

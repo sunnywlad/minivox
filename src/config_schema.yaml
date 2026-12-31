@@ -280,7 +280,7 @@ misc:
   pill_position:
     value: null
     type: list
-    description: "Where the pill stands: [x, y] of its centre, in pixels. Set by dragging it. Empty = bottom of the screen."
+    description: "Where the pill stands: [x, y] of its centre, in pixels. Set by dragging it. Empty = top left of the screen."
   noise_on_completion:
     value: false
     type: bool

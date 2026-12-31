@@ -137,6 +137,7 @@ def test_pill_stays_where_it_is_dropped(qt):
     window.dropped.connect(app.keep_pill_position)
     window.updateStatus('listening')
     free = qt.primaryScreen().availableGeometry()
+    assert window.pos() == free.topLeft() + QPoint(pill.FROM_LEFT, 0), 'its usual place'
 
     def drag_to(centre, end=lambda: QTest.mouseRelease(window, Qt.LeftButton)):
         start = window.pos() + QPoint(window.width() // 2, window.height() // 2)
