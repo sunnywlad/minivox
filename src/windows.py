@@ -48,6 +48,8 @@ def character_key(char):
 
     class Character(KeyCode):
         def _parameters(self, is_press):
+            if ord(self.char) > 0xFFFF:
+                raise ValueError(self.char)  # pynput then sends it in two halves
             return {'wVk': 0, 'wScan': ord(self.char),
                     'dwFlags': KEYBDINPUT.UNICODE | (0 if is_press else KEYBDINPUT.KEYUP)}
     return Character.from_char(char)
