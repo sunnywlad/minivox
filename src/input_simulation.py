@@ -88,7 +88,7 @@ class InputSimulator:
             text (str): The text to type.
             interval (float): The interval between keystrokes in seconds.
         """
-        newline = self._keys(self._newline_key()) if '\n' in text else None
+        newline = self._keys(self._newline_key()) if windows.WINDOWS and '\n' in text else ['\n']
         for char in [PynputKey.backspace] * erased + list(text):
             keys = newline if char == '\n' else [char]
             if windows.WINDOWS and isinstance(char, str) and char.isprintable():
