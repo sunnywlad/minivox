@@ -290,6 +290,9 @@ def replay(sa, model, path):
 
 
 def peak_memory_mb():
+    """None where the system does not tell it this way."""
+    if not os.path.exists('/proc/self/status'):
+        return None
     with open('/proc/self/status') as f:
         return int(re.search(r'VmHWM:\s+(\d+)', f.read()).group(1)) / 1024
 
@@ -447,7 +450,7 @@ def report(results, comparisons):
         summary = summarize(result['files'])
         totals.append([result['label'], f'{result["engine"]} x{result["threads"]}'] + cells(summary)
                       + [f'{summary["first_words_lost"]}/{summary["referenced_files"]}',
-                         f'{result["peak_memory_mb"]:.0f}'])
+                         number(result['peak_memory_mb'], '{:.0f}')])
     lines = [table(['file', 'variant'] + columns + ['1st word'], per_file), '',
              table(['variant', 'engine'] + columns + ['1st lost', 'peak MB'], totals)]
     if results[0]['files'] and not any('words' in row for row in results[0]['files']):

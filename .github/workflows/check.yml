@@ -1,0 +1,40 @@
+# Build the engine, dictate a known recording and run every check, on both systems.
+name: Check
+on:
+  push:
+    branches: [windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -qq libportaudio2 libegl1 libxkbcommon0
+      - run: python -m pip install -q -r requirements.txt
+      - name: Build the engine
+        run: TMPDIR="$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")" sh scripts/tinyasr/build.sh
+      - name: Dictate the sample
+        run: python scripts/bench.py run scripts/sample --json sample.json && cat sample.json
+      - name: Check the interface
+        if: ${{ !cancelled() }}
+        run: python scripts/test_ui.py
+      - name: Check the dictation loop
+        if: ${{ !cancelled() }}
+        run: python scripts/test_streaming_asr.py

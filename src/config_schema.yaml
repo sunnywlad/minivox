@@ -52,7 +52,7 @@ model_options:
     tinyasr_model_dir:
       value: models/tinyasr-fr
       type: str
-      description: "TinyASR only. Folder holding libtinyasr.so, model.tzf and silero_vad.onnx, as made by scripts/tinyasr/build.sh."
+      description: "TinyASR only. Folder holding libtinyasr.so (tinyasr.dll on Windows), model.tzf and silero_vad.onnx, as made by scripts/tinyasr/build.sh."
     tinyasr_hotwords_score:
       value: 2.0
       type: float

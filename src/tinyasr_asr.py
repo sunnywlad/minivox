@@ -9,12 +9,13 @@ loop in ``streaming_asr``. Its own live session was measured and rejected: it
 dropped the first words of some sentences ("J'aime aussi utiliser" typed as
 "Aussi utiliser").
 
-The library is loaded with ctypes; see the README to build ``libtinyasr.so``.
+The library is loaded with ctypes; see docs/design.md to build it.
 """
 
 import ctypes
 import json
 import os
+import sys
 
 import numpy as np
 
@@ -25,6 +26,7 @@ from vocabulary import Vocabulary
 
 DEFAULT_MODEL_DIR = os.path.join('models', 'tinyasr-fr')
 DETECTOR_FILE = 'tinylid.bin'
+LIBRARY_FILE = 'tinyasr.dll' if sys.platform == 'win32' else 'libtinyasr.so'
 LIBRARY_VERSION = 10
 _ERROR_BYTES = 512
 
@@ -34,9 +36,9 @@ class TinyModel:
 
     def __init__(self, model_dir, threads):
         self.second = None  # a SecondLanguage, when one is heard beside this model's
-        lib = ctypes.CDLL(os.path.abspath(os.path.join(model_dir, 'libtinyasr.so')))
+        lib = ctypes.CDLL(os.path.abspath(os.path.join(model_dir, LIBRARY_FILE)))
         if lib.tinyasr_version() != LIBRARY_VERSION:
-            raise RuntimeError(f'libtinyasr.so must be API version {LIBRARY_VERSION}.')
+            raise RuntimeError(f'{LIBRARY_FILE} must be API version {LIBRARY_VERSION}.')
         lib.tinyasr_load_file.restype = ctypes.c_void_p
         lib.tinyasr_file_new.restype = ctypes.c_void_p
         lib.tinyasr_file_next.restype = ctypes.c_char_p
