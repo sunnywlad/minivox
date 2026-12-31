@@ -28,7 +28,15 @@ Sur un portable de 2019 (Intel i5-10210U, 8 Go de mémoire, sans carte graphique
 
 ## Installer
 
-Linux, x86-64, Python 3.11 ou plus récent. Sous Debian ou Ubuntu :
+### Windows
+
+Téléchargez [MiniVox-Setup.exe](https://github.com/sunnywlad/minivox/releases/latest/download/MiniVox-Setup.exe),
+ouvrez-le, puis lancez MiniVox depuis le menu Démarrer. Le programme n'est pas signé : si Windows
+vous avertit, cliquez sur *Informations complémentaires*, puis sur *Exécuter quand même*.
+
+### Linux
+
+x86-64, Python 3.11 ou plus récent. Sous Debian ou Ubuntu :
 
 ```bash
 sudo apt install gcc python3-dev python3-venv libportaudio2
@@ -49,7 +57,7 @@ revient la fois suivante.
 
 | | |
 |---|---|
-| **Systèmes** | Utilisé chaque jour sous Ubuntu, GNOME, Wayland. Les autres ne sont pas testés |
+| **Systèmes** | Utilisé chaque jour sous Ubuntu, GNOME, Wayland. Sous Windows 64 bits, essayé par des contrôles automatiques, pas encore au quotidien. Pas de version Mac |
 | **Langues** | Le français, avec des passages anglais de quelques mots ou plus. Pour un mot anglais isolé, voir *Mes mots*. Pour ne dicter qu'en français, réglez *Seconde langue* sur *Aucune*. [D'autres moteurs](docs/conception.md) en couvrent plus, mais pèsent davantage |
 
 ## Crédits et licence
