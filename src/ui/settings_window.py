@@ -293,7 +293,7 @@ class SettingsWindow(QWidget):
         page = _Page()
         page.add(_label(tr('Writing'), 'title'))
         page.add_card([
-            (tr('Spoken commands'), tr('"new line", quotes, brackets (in French)'),
+            (tr('Spoken commands'), tr('Punctuation by name, "à la ligne", quotes'),
              self._switch('post_processing', 'spoken_commands')),
             (tr('Agreement when I speak about myself'),
              tr('French only: "je suis content" or "contente"'),

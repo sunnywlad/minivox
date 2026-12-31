@@ -189,8 +189,15 @@ retard des phrases mêlées de 1,3 à 2,1 s.
 
 ## Dicter la mise en forme, retrouver et nettoyer un texte
 
+- **Ponctuation dite** : « virgule », « point », « point-virgule », « deux
+  points », « point d'interrogation », « point d'exclamation », et en anglais
+  « comma », « period », « full stop », « semicolon », « colon », « question
+  mark », « exclamation mark ». Après un article ou un équivalent, le nom reste
+  un mot : « une virgule », « à quel point », « remove the comma ». « Deux
+  points », « period » et « colon » sont aussi des expressions courantes : il
+  leur faut en plus une pause ou un signe derrière.
 - **Commandes parlées** : « ouvre / ferme les guillemets », « ouvre / ferme la
-  parenthèse », « point d'interrogation », « point d'exclamation ». Avec
+  parenthèse ». Avec
   `newline_key: ctrl+j`, aussi « à la ligne » et « nouveau paragraphe » : Ctrl+J
   dans un terminal, où Maj+Entrée peut envoyer le message, et Maj+Entrée
   (`newline_key_elsewhere`) ailleurs. L'accessibilité de GNOME dit si un
@@ -226,7 +233,9 @@ retard des phrases mêlées de 1,3 à 2,1 s.
   signes sont restés et 3 ont été repris, dont un faux point. Un bruit de fond
   peut passer pour de la parole : 2 s de son sans aucun mot valent donc une pause.
   Un filtre de silence plus strict a été essayé puis écarté : le moteur entendait
-  alors mal les mots voisins.
+  alors mal les mots voisins. Quand le moteur ne propose aucun signe mais repart
+  avec une majuscule, un point est ajouté si elle porte sur un mot courant
+  (« Là », « Maintenant », « We ») : un nom propre en a une partout.
 - **Micro endormi** : Linux met le micro en veille au repos et perd environ une
   demi-seconde de son au réveil. La pastille montre un point jaune, puis des
   barres qui suivent la voix quand le son arrive.

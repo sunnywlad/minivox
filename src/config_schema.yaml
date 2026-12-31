@@ -229,7 +229,7 @@ post_processing:
   spoken_commands:
     value: true
     type: bool
-    description: "Streaming mode only. French spoken commands: 'ouvre / ferme les guillemets', 'ouvre / ferme la parenthèse', 'point d'interrogation', 'point d'exclamation'; with newline_key set, 'à la ligne' and 'nouveau paragraphe'."
+    description: "Streaming mode only. Spoken commands: 'virgule', 'point', 'point-virgule', 'deux points', 'point d'interrogation', 'point d'exclamation' and their English names; 'ouvre / ferme les guillemets', 'ouvre / ferme la parenthèse'; with newline_key set, 'à la ligne' and 'nouveau paragraphe'."
   newline_key:
     value: null
     type: str

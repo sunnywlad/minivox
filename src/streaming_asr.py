@@ -40,6 +40,7 @@ from PyQt5.QtCore import QThread, QMutex, pyqtSignal
 from agreement import Agreement
 from dictation_recorder import DictationRecorder
 from parakeet_asr import ParakeetASR, is_parakeet
+from sentences import lacks_full_stop
 from spoken_text import SpokenText
 from tinyasr_asr import TinyASR, TinyModel
 from transcription import decode_temperatures
@@ -833,7 +834,8 @@ class StreamingASRThread(QThread):
         command: the speaker paused, so the command is not coming.
 
         After a pause, the text either revises what the pause typed or, if the
-        user went elsewhere meanwhile, starts a new sentence there.
+        user went elsewhere meanwhile, starts a new sentence there. A sentence the
+        pause ended without the model noticing gets its full stop.
         """
         text = confirmed[2] if confirmed and len(confirmed) > 2 else ''
         text = self._spoken.feed(text)
@@ -841,6 +843,8 @@ class StreamingASRThread(QThread):
             text += self._spoken.release()
         post_processing = ConfigManager.get_config_section('post_processing')
 
+        if self._paused and lacks_full_stop(self._recent, text):
+            text = '.' + text
         if self._agreement:
             text = self._agreement.continue_text(self._recent, text)
         self._recent = (self._recent + text)[-RECENT_CHARS:]

@@ -1176,20 +1176,56 @@ def test_spoken_commands():
         ('Cordialement, ma signature.', 'Cordialement, W. B.'),
         ('dans une Une page, et nous nous voyons avec. Avec toi',
          'dans une page, et nous nous voyons avec. Avec toi'),
+        ('le truc, point virgule. Ah, ça marche', 'le truc ; ah, ça marche'),
+        ('la phrase. Virgule, Je veux la continuer', 'la phrase, je veux la continuer'),
+        ('aux produits virgule Alyra et le reste', 'aux produits, Alyra et le reste'),
+        ("tu m'as envoyé. Point. Ensuite, tu peux", "tu m'as envoyé. Ensuite, tu peux"),
+        ('je viens point ensuite je pars', 'je viens. Ensuite je pars'),
+        ('deux compétences deux points. Est-ce bien', 'deux compétences : est-ce bien'),
+        ("à voir deux points et j'ai deux points. Fin", "à voir deux points et j'ai deux points. Fin"),
+        ('un point avec toi, à quel point, un petit point de tout, point par point',
+         'un point avec toi, à quel point, un petit point de tout, point par point'),
+        ("la virgule, au lieu d'une virgule, l'autre virgule et pas de virgule ici",
+         "la virgule, au lieu d'une virgule, l'autre virgule et pas de virgule ici"),
+        ("mettre un point d'interrogation", "mettre un point d'interrogation"),
+        ('Point important, il le dit', 'Point important, il le dit'),
+        ('I like it comma but you know. Question mark. Yes', 'I like it, but you know? Yes'),
+        ('it works period. The end', 'it works. The end'),
+        ('remove the comma and a question mark, the trial period. Good point',
+         'remove the comma and a question mark, the trial period. Good point'),
+        ('du pain-vergule du lait-virgule et un point-virgule', 'du pain, du lait, et un point-virgule'),
+        ('une chose deux points: la confiance', 'une chose : la confiance'),
+        ("tu viens demain? Point d'interrogation? Je dois", 'tu viens demain ? Je dois'),
+        ('est-ce vrai? Il a dit: oui! Voilà', 'est-ce vrai? Il a dit: oui! Voilà'),
         ('version 3.5, puis index.md. Il ferme la porte',
          'version 3.5, puis index.md. Il ferme la porte'),
     ]
     for spoken, typed in cases:
         for cut in range(len(spoken)):
-            if cut and spoken[cut] not in ' .':
+            if cut and spoken[cut] not in ' .:?':
                 continue
             if spoken[cut] == '.' and spoken[cut + 1:cut + 2].strip():
                 continue  # inside "3.5", never a word boundary
-            if cut and spoken[cut - 1] in '.,':
+            if cut and spoken[cut - 1] in ' .,:?!':
                 continue  # the loop types a mark along with the next word
             text = SpokenText(phrases)
             got = text.feed(spoken[:cut]) + text.feed(spoken[cut:]) + text.release()
             assert got == typed, f'cut at {cut}: {got!r}, want {typed!r}'
+
+    # A pause settles what the next word would have.
+    for spoken, typed in (('il manque un détail deux points', 'il manque un détail :'),
+                          ("j'ai deux points", "j'ai deux points"), ('la fin point', 'la fin.')):
+        text = SpokenText(phrases)
+        assert text.feed(spoken) != typed or typed == spoken
+        text = SpokenText(phrases)
+        assert text.feed(spoken) + text.release() == typed, spoken
+    # Quotes the model wrote: one that closes nothing goes, the others stay.
+    for heard, typed in ((' en compte.» Donc', ' en compte. Donc'), (' compte.», pas', ' compte, pas'),
+                         (' «mais», bon.»', ' «mais», bon.'), (' «virgule» ici', ' «virgule» ici')):
+        assert SpokenText(phrases).feed(heard) == typed, heard
+
+    text = SpokenText(phrases)
+    assert text.feed(' me conviens virgule.»') + text.feed(', pas') == ' me conviens, pas'
 
     text = SpokenText(phrases)
     assert text.feed(' il ferme') == ' il' and text.holding
@@ -1237,6 +1273,11 @@ def test_a_pause_closes_the_sentence(config_manager, streaming_asr):
     assert dictate('.', ', puis') == ('La fin. ', 'La fin, puis')
     assert dictate('', ' de') == ('La fin ', 'La fin de')
     assert dictate(None, ' de') == ('La fin', 'La fin de')
+    # The model ended the sentence without a mark; a name or a hesitation did not.
+    assert dictate('', ' Là, on') == ('La fin ', 'La fin. Là, on')
+    assert dictate('', ' Hermes') == ('La fin ', 'La fin Hermes')
+    assert dictate('', ' Je', begins=' Je pense que') == ('Je pense que ', 'Je pense que Je')
+    assert dictate('', ' Là', watching=False) == ('La fin', 'La fin. Là')
     # The user went elsewhere: nothing erased, a sentence of its own.
     assert dictate('.', '. quand', click=True) == ('La fin. ', 'Quand')
     assert dictate('', ' de', click=True) == ('La fin ', 'De')

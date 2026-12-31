@@ -14,7 +14,7 @@
 | 🧑 **Accord** | *Je suis content* ou *contente* : vous choisissez |
 | 🔀 **L'anglais dans le français** | *J'ai relu et I think we should start over* s'écrit comme vous l'avez dit |
 | 📖 **Vos mots** | Noms, corrections, et phrases courtes qui en écrivent de longues |
-| 🗣️ **Mise en forme à la voix** | *À la ligne*, *ouvre les guillemets*... |
+| 🗣️ **Mise en forme à la voix** | *Virgule*, *point*, *à la ligne*, *ouvre les guillemets*... |
 
 ## Vitesse
 

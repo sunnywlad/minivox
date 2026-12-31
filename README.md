@@ -14,7 +14,7 @@
 | 🧑 **Agreement** | *Je suis content* or *contente*: you choose |
 | 🔀 **English inside French** | *J'ai relu et I think we should start over* is written as you said it |
 | 📖 **Your words** | Names, corrections, and short phrases that write long texts |
-| 🗣️ **Voice formatting** | *À la ligne*, *ouvre les guillemets*... |
+| 🗣️ **Voice formatting** | *Virgule*, *point*, *à la ligne*, *ouvre les guillemets*... |
 
 ## Speed
 

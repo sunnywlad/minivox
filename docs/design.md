@@ -181,8 +181,14 @@ of mixed sentences from 1.3 to 2.1 s.
 
 ## Dictating layout, finding a text again, cleaning it
 
+- **Punctuation by name**: "virgule", "point", "point-virgule", "deux points",
+  "point d'interrogation", "point d'exclamation", and in English "comma",
+  "period", "full stop", "semicolon", "colon", "question mark", "exclamation
+  mark". After an article or the like, the name stays a word: "une virgule", "à
+  quel point", "remove the comma". "Deux points", "period" and "colon" are
+  ordinary phrases as well, so they also need a pause or a mark after them.
 - **Spoken commands** (French): "ouvre / ferme les guillemets", "ouvre / ferme
-  la parenthèse", "point d'interrogation", "point d'exclamation". With
+  la parenthèse". With
   `newline_key: ctrl+j`, also "à la ligne" and "nouveau paragraphe": Ctrl+J in a
   terminal, where Shift+Enter may send the message, and Shift+Enter
   (`newline_key_elsewhere`) in other windows. GNOME accessibility tells
@@ -216,6 +222,9 @@ of mixed sentences from 1.3 to 2.1 s.
   marks stayed and 3 were taken back, one false full stop among them. Room noise
   can pass for speech, so 2 s of sound without a word is a pause too. A stricter
   silence filter was tried and dropped: the engine then misheard nearby words.
+  When the engine proposes no mark but goes on with a capital, a full stop is
+  added, if that capital is on an everyday word ("Là", "Maintenant", "We"): a
+  name has one anywhere.
 - **Sleeping microphone**: Linux suspends an idle microphone and loses about
   half a second of sound waking it up. The pill shows a yellow dot, then bars
   that follow the voice once sound arrives.

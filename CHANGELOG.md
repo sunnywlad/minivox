@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+### Added
+- Punctuation said by its name, in French and English: "virgule", "point", "deux
+  points", "comma"... "Une virgule" or "à quel point" stay words.
+
+### Fixed
+- A sentence ended by a long pause gets its full stop when the engine forgot it.
+- A closing quotation mark that nothing opened is no longer typed.
+
 ## [MiniVox 1.1.0] - 2026-12-31
 ### Added
 - Windows: one installer, `MiniVox-Setup.exe`, with everything in it.

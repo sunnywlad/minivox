@@ -49,7 +49,7 @@ _FRENCH = {
     'Same as the system': 'Celle du système',
     # Settings: writing
     'Spoken commands': 'Commandes parlées',
-    '"new line", quotes, brackets (in French)': '« à la ligne », guillemets, parenthèses',
+    'Punctuation by name, "à la ligne", quotes': '« virgule », « point », « à la ligne », guillemets',
     'Agreement when I speak about myself': 'Accord quand je parle de moi',
     'French only: "je suis content" or "contente"': '« je suis content » ou « contente »',
     'As heard': 'Comme entendu',
