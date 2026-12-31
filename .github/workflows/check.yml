@@ -47,7 +47,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: python scripts/test_streaming_asr.py
       - name: Open, restart, quit
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python scripts/test_restart.py
       - name: Type in a real window
         if: ${{ !cancelled() && runner.os == 'Windows' }}

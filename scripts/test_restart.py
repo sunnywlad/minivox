@@ -1,6 +1,9 @@
 """Open MiniVox through run.py, restart it as the settings window does, then quit.
 
     python scripts/test_restart.py
+
+It needs an installed MiniVox: on Linux, a desktop and dotool, which GitHub's machine
+has not, so only Windows is checked there.
 """
 
 import os
@@ -26,8 +29,6 @@ def check():
     sys.path.insert(0, REPO_ROOT)
     import run
 
-    if sys.platform.startswith('linux'):  # GitHub's Linux lacks Qt's screen libraries
-        os.environ['QT_QPA_PLATFORM'] = 'offscreen'
     actions, statuses = [RESTART, QUIT], []
     start = subprocess.run
 
