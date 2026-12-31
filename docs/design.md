@@ -153,9 +153,10 @@ an English passage or garbles it. With *Second language* set to English
 1. A 4 MB detector, tinylid, judges each stretch of 1.5 s once: French or English?
 2. Where it hears English, the English model decodes that passage only, once more
    per pass while it lasts, then never again.
-3. The two texts are merged (`src/language_fusion.py`), only where the detector is
-   sure. English goes where the French model wrote nothing. Where both wrote, it
-   also takes most words heard alike, or by a sure detector.
+3. The two texts are merged (`src/language_fusion.py`). English goes where the
+   French model wrote nothing, even if the detector is not sure: refusing it would
+   lose what was said. Where both wrote, it takes a sure detector, and most words
+   heard alike or by a sure detector.
 
 Measured on 31 December 2026 through the application's loop, one speaker with a
 French accent, on the same laptop:
@@ -172,8 +173,8 @@ The merging rules were tuned on those 12 sentences, so their score flatters them
 Over 163 windows of 8 s from other recordings, nothing French was changed, and
 the one English sentence they hold was found.
 
-Limits: a passage needs three words, so a lone English word is left to the
-vocabulary. Words typed before the detector hears English stay as they are.
+Limits: a passage needs three words, or two where the French model wrote nothing,
+so a lone English word is left to the vocabulary. Words typed before the detector hears English stay as they are.
 Two other ways were tried: Parakeet, which dropped the English in two joined
 recordings out of four, and the English model on every window, which took the lag
 of mixed sentences from 1.3 to 2.1 s.

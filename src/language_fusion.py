@@ -5,25 +5,27 @@ model writes nothing, or something close ("sowns" for "sounds"). Both models hea
 the same sound, and this module chooses between their words.
 
 Words are ``{'text', 'start', 'end'}`` dicts, in seconds, as TinyASR returns them.
-A second-language passage is kept when the detector is sure of one of its words at
-least, since a model can invent words from noise, and in one of two cases:
+A second-language passage is kept in two cases:
 
-* the first model wrote nothing there;
-* both wrote, and most words of both sides are *supported*: the other model heard
-  nearly the same word at the same time, or the detector is sure of the language.
-  Likeness alone is not enough: names and jargon ("Hermes", "smart contract") are
-  alike in both languages, and the first model knows them.
+* the first model wrote nothing there, and the detector leans to the second language.
+  It need not be sure: refusing the passage would lose what was said;
+* both wrote, the detector is sure of one word at least, and most words of both sides
+  are *supported*: the other model heard nearly the same word at the same time, or
+  the detector is sure of the language. Likeness alone is not enough: names and
+  jargon ("Hermes", "smart contract") are alike in both languages.
 """
 
 from difflib import SequenceMatcher
 
 from vocabulary import PUNCTUATION, bare_word
 
-MIN_WORDS = 3
+MIN_WORDS = 3      # to replace words of the first model
+HOLE_WORDS = 2     # to fill a hole
 PASSAGE_GAP = 0.6  # seconds of silence that end a passage
 SAME_TIME = 0.4    # seconds between the two models' times for one word
 SAME_WORD = 0.7    # likeness of two spellings of one word
 SURE = 0.5         # detector score above which a word is in the second language
+LEANING = 0.1      # enough in a hole: a real short sentence had 0.3, an invented one 0.01
 SHARE = 2 / 3      # share of supported words, on each side
 EDGE = 0.15        # seconds of overlap forgiven beside a hole
 
@@ -61,14 +63,16 @@ def _passages_to_keep(first, second, score):
 
     kept = []
     for passage in _passages(second):
-        if _overlapped(first, passage[0]['start'], passage[-1]['end']):
-            passage = _trimmed(passage, supported)
-            if not passage:
-                continue
-            replaced = _overlapped(first, passage[0]['start'], passage[-1]['end'])
-            if min(_share(passage, supported), _share(replaced, replaceable)) < SHARE:
-                continue
-        if len(passage) >= MIN_WORDS and any(score(_middle(w)) >= SURE for w in passage):
+        best = max(score(_middle(w)) for w in passage)
+        if not _overlapped(first, passage[0]['start'], passage[-1]['end']):
+            if len(passage) >= HOLE_WORDS and best >= LEANING:
+                kept.append(passage)
+            continue
+        passage = _trimmed(passage, supported)
+        if len(passage) < MIN_WORDS or best < SURE:
+            continue
+        replaced = _overlapped(first, passage[0]['start'], passage[-1]['end'])
+        if min(_share(passage, supported), _share(replaced, replaceable)) >= SHARE:
             kept.append(passage)
     return kept
 

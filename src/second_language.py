@@ -11,6 +11,7 @@ import ctypes
 import numpy as np
 
 from language_fusion import fuse
+from utils import ConfigManager
 
 SAMPLE_RATE = 16000
 STRETCH_SECONDS = 1.5  # what the detector hears at once: less is a guess
@@ -96,8 +97,10 @@ class SecondLanguageListener:
     def _decode(self, audio, starts_at, start, end):
         """The second model's words between two times, dated in the dictation."""
         sound = audio[int((start - starts_at) * SAMPLE_RATE):int((end - starts_at) * SAMPLE_RATE)]
-        return [dict(w, start=w['start'] + start, end=w['end'] + start)
-                for w in self._second.model.decode(sound, self._second.language, [], 0.0)]
+        words = self._second.model.decode(sound, self._second.language, [], 0.0)
+        ConfigManager.console_print(
+            f'Second language, {start:.1f}-{end:.1f}s: {" ".join(w["text"] for w in words)!r}')
+        return [dict(w, start=w['start'] + start, end=w['end'] + start) for w in words]
 
     @staticmethod
     def _stretches(starts_at, ends_at):

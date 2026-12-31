@@ -1024,6 +1024,9 @@ def test_two_languages_are_fused():
     assert fused('il dit _ _ _ _ puis', "_ _ I'm not sure") == "il dit I'm not sure puis"
     assert fused('Bon _ _ _ Et après', '_ see you tomorrow...') == 'Bon see you tomorrow. Et après'
 
+    # Nothing in French: a doubtful detector is enough, or the words would be lost.
+    assert fused('', "this didn't, this did", lambda s: 0.3) == "this didn't, this did"
+
     # Both wrote: nearly the same words, and a detector that hears some English.
     doubtful = '_ _ «That sowns good to me » et'
     assert fused('il dit ' + doubtful[4:], '_ _ That sounds good to me.',
@@ -1037,8 +1040,8 @@ def test_two_languages_are_fused():
         == 'tout est extérieur au plan'
     assert fused('je vais au marché demain', 'The moment towns with is', lambda s: 0.2) \
         == 'je vais au marché demain'
-    assert fused('il a _ _ _ dit', '_ _ _ okay then') == 'il a dit'
-    assert fused('il a _ _ _ _ dit', '_ _ thank you very', lambda s: 0.2) == 'il a dit'
+    assert fused('il a _ _ _ dit', '_ _ _ okay') == 'il a dit'
+    assert fused('il a _ _ _ _ dit', '_ _ thank you very', lambda s: 0.01) == 'il a dit'
 
     # The detector is not sure yet of the first words, which the French model skipped.
     assert fused('et _ _ je suis over', '_ I think we should over',

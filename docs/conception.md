@@ -160,10 +160,10 @@ le travail :
    français ou anglais ?
 2. Là où il entend de l'anglais, le modèle anglais décode ce seul passage, à
    chaque passe tant qu'il dure, puis plus jamais.
-3. Les deux textes sont fusionnés (`src/language_fusion.py`), seulement là où le
-   détecteur est sûr. L'anglais va là où le modèle français n'a rien écrit. Là où
-   les deux ont écrit, il faut aussi que la plupart des mots aient été entendus
-   pareil, ou par un détecteur sûr.
+3. Les deux textes sont fusionnés (`src/language_fusion.py`). L'anglais va là où le
+   modèle français n'a rien écrit, même si le détecteur hésite : le refuser
+   perdrait ce qui a été dit. Là où les deux ont écrit, il faut un détecteur sûr,
+   et que la plupart des mots aient été entendus pareil ou par un détecteur sûr.
 
 Mesuré le 31/12/2026 dans la boucle de l'application, une seule voix à l'accent
 français, sur le même portable :
@@ -181,8 +181,8 @@ flatteur. Sur 163 fenêtres de 8 s tirées d'autres enregistrements, aucun mot
 français n'a été changé, et la seule phrase anglaise qu'ils contiennent a été
 retrouvée.
 
-Limites : un passage demande trois mots, donc un mot anglais isolé relève du
-vocabulaire. Les mots tapés avant que le détecteur entende l'anglais restent tels
+Limites : un passage demande trois mots, ou deux là où le modèle français n'a rien
+écrit, donc un mot anglais isolé relève du vocabulaire. Les mots tapés avant que le détecteur entende l'anglais restent tels
 quels. Deux autres voies ont été essayées : Parakeet, qui a perdu l'anglais dans
 deux collages sur quatre, et le modèle anglais sur chaque fenêtre, qui portait le
 retard des phrases mêlées de 1,3 à 2,1 s.
