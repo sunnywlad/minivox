@@ -210,6 +210,12 @@ def test_settings(qt):
     assert open('corrections.txt', encoding='utf-8').read() == 'alira = Alyra\n'
     assert ('run.py' if WINDOWS else 'minivox.sh') in autostart.entry()
 
+    if WINDOWS:  # an older folder is still the one that starts
+        command = autostart.entry()
+        autostart._set_run_value('"C:\\old\\pythonw.exe" "C:\\old\\run.py"')
+        autostart.follow_folder()
+        assert autostart.entry() == command
+
     window.show()
     assert not window.has_changed()
     window._autostart.setChecked(False)

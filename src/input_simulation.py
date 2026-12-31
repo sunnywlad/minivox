@@ -91,6 +91,8 @@ class InputSimulator:
         newline = self._keys(self._newline_key()) if '\n' in text else None
         for char in [PynputKey.backspace] * erased + list(text):
             keys = newline if char == '\n' else [char]
+            if windows.WINDOWS and isinstance(char, str) and char.isprintable():
+                keys = [windows.character_key(char)]
             for key in keys:
                 self.keyboard.press(key)
             for key in reversed(keys):

@@ -37,6 +37,22 @@ def foreground_program():
     return os.path.basename(path.value).lower() if found else ''
 
 
+def character_key(char):
+    """The pynput key typing ``char`` itself, whatever the layout and Caps Lock.
+
+    pynput presses the key of the keyboard that bears the character when there is
+    one: with Caps Lock on, "a" would come out as "A".
+    """
+    from pynput._util.win32 import KEYBDINPUT
+    from pynput.keyboard import KeyCode
+
+    class Character(KeyCode):
+        def _parameters(self, is_press):
+            return {'wVk': 0, 'wScan': ord(self.char),
+                    'dwFlags': KEYBDINPUT.UNICODE | (0 if is_press else KEYBDINPUT.KEYUP)}
+    return Character.from_char(char)
+
+
 def newline_key(program, terminal_key, elsewhere_key):
     """The key that breaks a line in ``program`` without sending a message."""
     if program in TERMINALS:

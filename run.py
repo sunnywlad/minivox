@@ -24,19 +24,15 @@ def only_one():
 
 def run():
     os.chdir(APP_DIR)
+    log = None
+    if sys.stdout is None:  # no console: what MiniVox says goes to a file, until the next start
+        log = sys.stdout = sys.stderr = open('minivox.log', 'w', encoding='utf-8', buffering=1)
+    print('Starting MiniVox...', flush=True)
     from dotenv import load_dotenv
     load_dotenv()
-    command = [sys.executable, '-X', 'utf8', os.path.join('src', 'main.py')]
-    if sys.stdout:
-        print('Starting MiniVox...', flush=True)
-        while subprocess.run(command).returncode == RESTART_STATUS:
-            pass
-        return
-    # Without a console, what MiniVox says goes to a file, kept until the next start.
-    with open('minivox.log', 'w', encoding='utf-8') as log:
-        command.insert(1, '-u')
-        while subprocess.run(command, stdout=log, stderr=log).returncode == RESTART_STATUS:
-            pass
+    command = [sys.executable, '-u', '-X', 'utf8', os.path.join('src', 'main.py')]
+    while subprocess.run(command, stdout=log, stderr=log).returncode == RESTART_STATUS:
+        pass
 
 
 if __name__ == '__main__' and only_one():
