@@ -1,5 +1,5 @@
 # Build the engine, dictate a known recording and run every check, on both systems.
-# On Windows, also type in a real window, then make the folder to hand out and open it.
+# On Windows, also type in a real window, then make the installer and use it.
 name: Check
 on:
   push:
@@ -48,23 +48,17 @@ jobs:
       - name: Type in a real window
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python scripts/windows/test_typing.py
-      - name: Make the folder to hand out
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
-        run: sh scripts/windows/package.sh
-      - name: Open it as a user would
+      - name: Make the installer
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: |
-          mkdir -p "/c/Users/Public/Mes essais"
-          cp -r dist/MiniVox "/c/Users/Public/Mes essais/MiniVox é"
-          cd "/c/Users/Public/Mes essais/MiniVox é"
-          cmd //c MiniVox.bat
-          for _ in $(seq 30); do grep -q F9 minivox.log 2>/dev/null && break; sleep 1; done
-          cat minivox.log
-          tasklist | grep -i python
-          grep -q F9 minivox.log
+          [ -d "/c/Program Files (x86)/Inno Setup 6" ] || choco install innosetup -y --no-progress > /dev/null
+          sh scripts/windows/package.sh 1.1.0
+      - name: Install, open from the Start menu, install again, uninstall
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: sh scripts/windows/test_installer.sh
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         with:
-          name: MiniVox-Windows
-          path: dist/MiniVox
+          name: MiniVox-Setup
+          path: dist/MiniVox-Setup.exe
           retention-days: 14

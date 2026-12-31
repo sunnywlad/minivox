@@ -1,10 +1,12 @@
 #!/bin/sh
-# Make dist/MiniVox, a folder that runs on Windows without installing anything.
-# In Git Bash on Windows, with Python 3.11, after scripts/tinyasr/build.sh.
+# Make dist/MiniVox-Setup.exe, which installs MiniVox on Windows with nothing else
+# needed. Usage, in Git Bash on Windows, with Python 3.11 and Inno Setup 6, after
+# scripts/tinyasr/build.sh: scripts/windows/package.sh VERSION
 set -eu
 cd "$(dirname "$0")/../.."
 . scripts/tinyasr/models.sh
 
+version=$1
 out=dist/MiniVox
 rm -rf "$out"
 mkdir -p "$out/python" "$out/models"
@@ -16,7 +18,9 @@ python -m zipfile -e dist/python.zip "$out/python"
 printf '%s\n' python311.zip . 'Lib\site-packages' '..\src' > "$out/python/python311._pth"
 python -m pip install --quiet --target "$out/python/Lib/site-packages" -r requirements.txt
 
-git archive HEAD assets src run.py MiniVox.bat LICENSE | tar -x -C "$out"
+git archive HEAD assets src run.py LICENSE | tar -x -C "$out"
 cp -rL models/tinyasr-fr models/tinyasr-en "$out/models/"
-cp scripts/windows/LISEZMOI.txt "$out/"
-du -sh "$out"
+
+MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Qp "/DVersion=$version" \
+  'scripts\windows\installer.iss'
+ls -l dist/MiniVox-Setup.exe
