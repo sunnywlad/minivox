@@ -42,7 +42,8 @@ Le script signale ce qui manque, comme [dotool](https://git.sr.ht/~geb/dotool), 
 ## Utiliser
 
 Appuyez sur `F9` pour dicter, puis de nouveau pour arrêter. Un son discret annonce que le texte est
-définitif. La touche se change dans les réglages.
+définitif. La touche se change dans les réglages. Glissez la petite pastille où vous voulez : elle y
+revient la fois suivante.
 
 ## À savoir
 

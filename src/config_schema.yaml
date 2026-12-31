@@ -277,6 +277,10 @@ misc:
     value: false
     type: bool
     description: "Set to true to hide the status window during operation."
+  pill_position:
+    value: null
+    type: list
+    description: "Where the pill stands: [x, y] of its centre, in pixels. Set by dragging it. Empty = bottom of the screen."
   noise_on_completion:
     value: false
     type: bool

@@ -4,7 +4,7 @@ import threading
 
 import sounddevice
 import soundfile
-from PyQt5.QtCore import QObject, QTimer
+from PyQt5.QtCore import QObject, QPoint, QTimer
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
 
@@ -29,6 +29,7 @@ CHIME_PATH = os.path.join('assets', 'chime.wav')
 CHIME_VOLUME = 0.18
 NOTE_SECONDS = 4
 HISTORY_LABEL_CHARS = 60
+TAP_SECONDS = 0.5  # on a touchpad, a drag begins with a tap
 
 
 class MiniVoxApp(QObject):
@@ -78,8 +79,10 @@ class MiniVoxApp(QObject):
         self.result_thread = None
 
         if not ConfigManager.get_config_value('misc', 'hide_status_window'):
-            self.status_window = StatusWindow()
+            place = ConfigManager.get_config_value('misc', 'pill_position')
+            self.status_window = StatusWindow(QPoint(*place) if place else None)
             self.status_window.closeSignal.connect(self.stop_result_thread)
+            self.status_window.dropped.connect(self.keep_pill_position)
 
         self.create_tray_icon()
         self.key_listener.start()
@@ -124,6 +127,11 @@ class MiniVoxApp(QObject):
             action.triggered.connect(
                 lambda _checked, text=text: copy_to_clipboard(text, self.app.clipboard()))
         self.history_menu.setEnabled(True)
+
+    def keep_pill_position(self, centre, grabbed_at):
+        """The pill comes back where it was dropped; the text cursor has not moved."""
+        self.cursor.forget_since(grabbed_at - TAP_SECONDS)
+        ConfigManager.save_value([centre.x(), centre.y()], 'misc', 'pill_position')
 
     def show_note(self, note, seconds=None):
         """Say something in the status window, unless a dictation is using it."""

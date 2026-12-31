@@ -59,11 +59,12 @@ class ConfigManager:
         if cls._instance is None:
             raise RuntimeError("ConfigManager not initialized")
 
-        config = cls._instance.config
+        cls._set(cls._instance.config, value, keys)
+
+    @staticmethod
+    def _set(config, value, keys):
         for key in keys[:-1]:
-            if key not in config:
-                config[key] = {}
-            elif not isinstance(config[key], dict):
+            if not isinstance(config.get(key), dict):
                 config[key] = {}
             config = config[key]
         config[keys[-1]] = value
@@ -116,9 +117,27 @@ class ConfigManager:
         """Save the current configuration to a YAML file."""
         if cls._instance is None:
             raise RuntimeError("ConfigManager not initialized")
+        cls._write(cls._instance.config, config_path)
+
+    @classmethod
+    def save_value(cls, value, *keys, config_path=os.path.join('src', 'config.yaml')):
+        """Set one value and save it alone: the file may have been edited since the start."""
+        cls.set_config_value(value, *keys)
+        try:
+            saved = {}
+            if os.path.isfile(config_path):
+                with open(config_path, 'r') as file:
+                    saved = yaml.safe_load(file) or {}
+            cls._set(saved, value, keys)
+            cls._write(saved, config_path)
+        except (OSError, yaml.YAMLError) as error:  # not worth ending a dictation
+            cls.console_print(f'{keys[-1]} not saved: {error}')
+
+    @staticmethod
+    def _write(config, config_path):
         unfinished_path = config_path + '.tmp'
         with open(unfinished_path, 'w') as file:
-            yaml.dump(cls._instance.config, file, default_flow_style=False)
+            yaml.dump(config, file, default_flow_style=False)
         os.replace(unfinished_path, config_path)  # never leaves half a file
 
     @classmethod

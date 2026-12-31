@@ -14,7 +14,10 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 sys.path.insert(0, os.path.join(REPO_ROOT, 'src'))
 
-from PyQt5.QtCore import QObject, Qt  # noqa: E402
+import yaml  # noqa: E402
+from PyQt5.QtCore import QEvent, QObject, QPoint, QPointF, Qt  # noqa: E402
+from PyQt5.QtGui import QMouseEvent  # noqa: E402
+from PyQt5.QtTest import QTest  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 import autostart  # noqa: E402
@@ -119,6 +122,63 @@ def test_pill(_qt):
     assert not window.isVisible()
 
 
+def _mouse_events(start, end):
+    """A press at one place of the screen, and a move to another."""
+    return [QMouseEvent(kind, QPointF(), QPointF(at), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+            for kind, at in ((QEvent.MouseButtonPress, start), (QEvent.MouseMove, end))]
+
+
+def test_pill_stays_where_it_is_dropped(qt):
+    app = _App(qt)
+    window = pill.StatusWindow()
+    clicks = []
+    window.closeSignal.connect(lambda: clicks.append(1))
+    window.dropped.connect(app.keep_pill_position)
+    window.updateStatus('listening')
+    free = qt.primaryScreen().availableGeometry()
+
+    def drag_to(centre, end=lambda: QTest.mouseRelease(window, Qt.LeftButton)):
+        start = window.pos() + QPoint(window.width() // 2, window.height() // 2)
+        press, move = _mouse_events(start, centre)
+        window.mousePressEvent(press)
+        app.cursor.user_acted()  # the key listener hears the button too
+        window.mouseMoveEvent(move)
+        window.updateStatus('listening:9')  # a new state must not send it back
+        end()
+
+    # Far beyond the top left corner: it stops there, whole, and is not a click.
+    drag_to(QPoint(-500, -500))
+    assert window.pos() == free.topLeft() and not clicks
+    assert not app.cursor.moved, 'dragging the pill does not move the text cursor'
+    with open(os.path.join('src', 'config.yaml')) as f:
+        saved = yaml.safe_load(f)['misc']['pill_position']
+    assert saved == ConfigManager.get_config_value('misc', 'pill_position')
+
+    # Words make it wider: it grows inside the screen. The next start finds it there.
+    window.updateStatus('muted')
+    assert window.pos() == free.topLeft()
+    again = pill.StatusWindow(QPoint(*saved))
+    again.updateStatus('starting')
+    assert again.pos() == free.topLeft()
+
+    # A dictation ending during the drag keeps the place too.
+    window.updateStatus('listening')
+    middle = free.center()
+    drag_to(middle, end=lambda: window.updateStatus('idle'))
+    assert ConfigManager.get_config_value('misc', 'pill_position') == [middle.x(), middle.y()]
+
+    # A screen that is gone: back on the one that is left.
+    lost = pill.StatusWindow(QPoint(90000, 90000))
+    lost.updateStatus('starting')
+    assert free.contains(lost.geometry())
+
+    # A press without moving is still a click, and it does count as one.
+    window.updateStatus('listening')
+    app.cursor.user_acted()
+    QTest.mouseClick(window, Qt.LeftButton)
+    assert clicks == [1] and app.cursor.moved
+
+
 def test_keys(_qt):
     assert key_name(Qt.Key_F9, Qt.NoModifier) == 'f9'
     assert key_name(Qt.Key_Space, Qt.ControlModifier | Qt.ShiftModifier) == 'ctrl+shift+space'
@@ -191,7 +251,8 @@ def test_french_has_every_text(_qt):
 
 
 def run():
-    checks = [test_a_dictation_ends, test_pill, test_keys, test_settings,
+    checks = [test_a_dictation_ends, test_pill, test_pill_stays_where_it_is_dropped,
+              test_keys, test_settings,
               test_second_language_is_offered_once_installed, test_french_has_every_text]
     with tempfile.TemporaryDirectory() as folder:
         os.environ['XDG_CONFIG_HOME'] = os.path.join(folder, 'config')

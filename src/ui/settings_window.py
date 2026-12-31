@@ -25,12 +25,12 @@ HOLD, TOGGLE = 'hold_to_record', 'continuous'
 TINYASR_PREFIX = 'tinyasr-'
 API_KEY = ('model_options', 'api', 'api_key')
 
-# On the simple pages; everything else goes to the advanced one.
+# On the simple pages, or set by dragging the pill; the rest goes to the advanced one.
 SIMPLE_OPTIONS = {
     ('recording_options', 'activation_key'), ('recording_options', 'recording_mode'),
     ('recording_options', 'sound_device'), ('model_options', 'common', 'language'),
     ('model_options', 'common', 'second_language'),
-    ('misc', 'noise_on_completion'), ('misc', 'hide_status_window'),
+    ('misc', 'noise_on_completion'), ('misc', 'hide_status_window'), ('misc', 'pill_position'),
     ('misc', 'interface_language'), ('post_processing', 'spoken_commands'),
     ('post_processing', 'speaker_gender')}
 

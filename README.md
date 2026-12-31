@@ -43,7 +43,7 @@ which does the typing.
 ## Use
 
 Press `F9` to start dictating, and again to stop. A soft sound tells you the text is final. The key
-can be changed in the settings.
+can be changed in the settings. Drag the small pill wherever you like: it comes back there next time.
 
 <p align="center"><img src="assets/settings.png" width="520" alt="The settings window"></p>
 

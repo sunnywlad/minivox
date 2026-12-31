@@ -1,10 +1,13 @@
-"""The pill: a small mark at the bottom of the screen while MiniVox works.
+"""The pill: a small mark on the screen while MiniVox works.
 
 One drawing per state, and words only when something is wrong or answered. The
-bars follow the voice, so a microphone that hears nothing shows it.
+bars follow the voice, so a microphone that hears nothing shows it. It starts at
+the bottom of the screen, and stays wherever it is dragged.
 """
 
-from PyQt5.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal, pyqtSlot
+import time
+
+from PyQt5.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal, pyqtSlot
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import QApplication, QWidget
 
@@ -41,8 +44,10 @@ def pill_state(status):
 
 class StatusWindow(QWidget):
     closeSignal = pyqtSignal()  # a click on the pill ends the dictation
+    dropped = pyqtSignal(QPoint, float)  # its new centre, and when the drag began (monotonic)
 
-    def __init__(self):
+    def __init__(self, centre=None):
+        """``centre``: the QPoint where it was dropped last; None for the usual place."""
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
                          | Qt.WindowDoesNotAcceptFocus)
         self.setWindowTitle('MiniVox')
@@ -54,6 +59,9 @@ class StatusWindow(QWidget):
         self._theme = current_theme()
         self._state, self._words = None, ''
         self._level = 0.0
+        self._centre = centre
+        self._pressed = None  # (mouse, centre, time) when the button went down
+        self._dragged = False
         self._problem_timer = QTimer(self, singleShot=True)
         self._problem_timer.timeout.connect(lambda: self._show(None, ''))
 
@@ -76,6 +84,7 @@ class StatusWindow(QWidget):
     def _show(self, state, words):
         if state is None:
             self._state = None
+            self._release()  # the dictation may end during a drag
             self.hide()
             return
         if not self.isVisible():
@@ -86,14 +95,50 @@ class StatusWindow(QWidget):
         if words:
             width = QFontMetrics(self._font).horizontalAdvance(words) + ICON + 9 + 2 * 16
         self.setFixedSize(QSize(width + 2 * MARGIN, HEIGHT + 2 * MARGIN))
-        screen = QApplication.primaryScreen().geometry()
-        self.move(screen.x() + (screen.width() - self.width()) // 2,
-                  screen.y() + screen.height() - self.height() - ABOVE_SCREEN_BOTTOM)
+        self._place()
         self.show()
         self.update()
 
-    def mousePressEvent(self, _event):
-        self.closeSignal.emit()
+    def _place(self):
+        """Move to the chosen place, or as near as the screen allows."""
+        if self._centre is None:
+            screen = QApplication.primaryScreen().geometry()
+            self.move(screen.x() + (screen.width() - self.width()) // 2,
+                      screen.y() + screen.height() - self.height() - ABOVE_SCREEN_BOTTOM)
+            return
+        # The screen it was dropped on may be gone since.
+        screen = QApplication.screenAt(self._centre) or QApplication.primaryScreen()
+        free = screen.availableGeometry()
+        corner = self._centre - self._half()
+        self.move(max(free.left(), min(corner.x(), free.right() + 1 - self.width())),
+                  max(free.top(), min(corner.y(), free.bottom() + 1 - self.height())))
+
+    def _half(self):
+        return QPoint(self.width() // 2, self.height() // 2)
+
+    def mousePressEvent(self, event):
+        self._pressed = event.globalPos(), self.pos() + self._half(), time.monotonic()
+
+    def mouseMoveEvent(self, event):
+        if self._pressed is None:
+            return
+        mouse, centre, _ = self._pressed
+        travel = event.globalPos() - mouse
+        if self._dragged or travel.manhattanLength() >= QApplication.startDragDistance():
+            self._dragged = True
+            self._centre = centre + travel
+            self._place()
+            self._centre = self.pos() + self._half()
+
+    def mouseReleaseEvent(self, _event):
+        if self._pressed and not self._dragged:
+            self.closeSignal.emit()
+        self._release()
+
+    def _release(self):
+        if self._dragged:
+            self.dropped.emit(self._centre, self._pressed[2])
+        self._pressed, self._dragged = None, False
 
     def paintEvent(self, _event):
         painter = QPainter(self)

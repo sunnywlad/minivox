@@ -4,7 +4,7 @@ A fragment to type may begin with ``ERASE`` characters: each one takes back the
 last character typed. That is how a sentence closed during a pause is reopened.
 """
 
-import threading
+import time
 
 ERASE = '\b'
 
@@ -52,18 +52,24 @@ class CursorGuard:
 
     def __init__(self, watching=True):
         self.watching = watching
-        self._acted = threading.Event()
+        self._first_act = None  # time.monotonic() of the first one since the last typing
 
     def user_acted(self):
-        self._acted.set()
+        if self._first_act is None:
+            self._first_act = time.monotonic()
 
     def text_typed(self):
-        self._acted.clear()
+        self._first_act = None
+
+    def forget_since(self, moment):
+        """What the user did from ``moment`` on did not concern the text."""
+        if self._first_act is not None and self._first_act >= moment:
+            self._first_act = None
 
     @property
     def moved(self):
         """The user did something: what was typed may not precede the cursor."""
-        return self._acted.is_set()
+        return self._first_act is not None
 
     @property
     def can_erase(self):
