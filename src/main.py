@@ -8,7 +8,6 @@ from PyQt5.QtCore import QObject, QPoint, Qt, QTimer
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
 
-import autostart
 from dictation_history import DictationHistory, copy_to_clipboard
 from key_listener import KeyListener
 from result_thread import ResultThread
@@ -90,7 +89,6 @@ class MiniVoxApp(QObject):
             self.status_window.closeSignal.connect(self.stop_result_thread)
             self.status_window.dropped.connect(self.keep_pill_position)
 
-        autostart.follow_folder()
         self.create_tray_icon()
         self.key_listener.start()
         activation_key = ConfigManager.get_config_value('recording_options', 'activation_key')

@@ -46,6 +46,9 @@ jobs:
       - name: Check the dictation loop
         if: ${{ !cancelled() }}
         run: python scripts/test_streaming_asr.py
+      - name: Open, restart, quit
+        if: ${{ !cancelled() }}
+        run: python scripts/test_restart.py
       - name: Type in a real window
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python scripts/windows/test_typing.py
@@ -53,7 +56,7 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: |
           [ -d "/c/Program Files (x86)/Inno Setup 6" ] || choco install innosetup -y --no-progress > /dev/null
-          sh scripts/windows/package.sh 1.1.0
+          sh scripts/windows/package.sh
       - name: Install, open from the Start menu, install again, uninstall
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: sh scripts/windows/test_installer.sh

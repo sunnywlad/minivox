@@ -47,12 +47,6 @@ def is_enabled():
     return entry() is not None
 
 
-def follow_folder():
-    """On Windows, a new version comes in a new folder: start that one from now on."""
-    if WINDOWS and entry() not in (None, _run_command()):
-        set_enabled(True)
-
-
 def set_enabled(enabled):
     if WINDOWS:
         _set_run_value(_run_command() if enabled else None)

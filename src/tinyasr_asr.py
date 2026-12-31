@@ -15,7 +15,6 @@ The library is loaded with ctypes; see docs/design.md to build it.
 import ctypes
 import json
 import os
-import sys
 
 import numpy as np
 
@@ -23,10 +22,11 @@ from parakeet_asr import SAMPLE_RATE, SentenceEnds, strip_edge_punctuation
 from second_language import LanguageDetector, SecondLanguage
 from utils import ConfigManager
 from vocabulary import Vocabulary
+from windows import WINDOWS
 
 DEFAULT_MODEL_DIR = os.path.join('models', 'tinyasr-fr')
 DETECTOR_FILE = 'tinylid.bin'
-LIBRARY_FILE = 'tinyasr.dll' if sys.platform == 'win32' else 'libtinyasr.so'
+LIBRARY_FILE = 'tinyasr.dll' if WINDOWS else 'libtinyasr.so'
 LIBRARY_VERSION = 10
 _ERROR_BYTES = 512
 

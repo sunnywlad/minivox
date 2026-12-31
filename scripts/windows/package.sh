@@ -1,12 +1,13 @@
 #!/bin/sh
 # Make dist/MiniVox-Setup.exe, which installs MiniVox on Windows with nothing else
 # needed. Usage, in Git Bash on Windows, with Python 3.11 and Inno Setup 6, after
-# scripts/tinyasr/build.sh: scripts/windows/package.sh VERSION
+# scripts/tinyasr/build.sh: scripts/windows/package.sh
 set -eu
 cd "$(dirname "$0")/../.."
 . scripts/tinyasr/models.sh
 
-version=$1
+version=$(sed -n 's/^## \[MiniVox \(.*\)\].*/\1/p' CHANGELOG.md | head -n 1)
+[ -n "$version" ]
 out=dist/MiniVox
 rm -rf "$out"
 mkdir -p "$out/python" "$out/models"
