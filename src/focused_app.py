@@ -36,8 +36,6 @@ def look_ahead():
     may be too slow to answer by the time a line break is spoken."""
     global _at_start
     _at_start = None
-    if sys.platform == 'win32':
-        return  # Windows answers at once, see windows.py
 
     def ask():
         global _at_start

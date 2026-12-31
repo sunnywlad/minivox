@@ -235,7 +235,8 @@ class MiniVoxApp(QObject):
         if self.result_thread and self.result_thread.isRunning():
             return
         self.keep_dictation()  # one stopped by an error never said it was over
-        if ConfigManager.get_config_value('post_processing', 'newline_key'):
+        # Windows answers at once, when the line break is typed.
+        if not WINDOWS and ConfigManager.get_config_value('post_processing', 'newline_key'):
             look_ahead()
 
         recording_mode = ConfigManager.get_config_value('recording_options', 'recording_mode')

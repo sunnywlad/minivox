@@ -11,7 +11,7 @@ mkdir -p "$out/python" "$out/models"
 
 fetch https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip dist/python.zip \
   009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b
-unzip -q dist/python.zip -d "$out/python"
+python -m zipfile -e dist/python.zip "$out/python"
 # This file alone says where that Python looks for modules.
 printf '%s\n' python311.zip . 'Lib\site-packages' '..\src' > "$out/python/python311._pth"
 python -m pip install --quiet --target "$out/python/Lib/site-packages" -r requirements.txt
