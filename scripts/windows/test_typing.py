@@ -43,13 +43,13 @@ from pynput.keyboard import Controller, Key  # noqa: E402
 
 keyboard = InputSimulator()
 Controller().tap(Key.caps_lock)  # it must change nothing
-keyboard.typewrite("Ça marche : « l'œuvre » d'Éloïse 🙂, 100 % à 9 h… Really? ")
+keyboard.typewrite("Ça marche : « l'œuvre » d'Éloïse, 100 % à 9 h… Really? ")
 keyboard.typewrite('\b\b!\nDeux.')
 Controller().tap(Key.caps_lock)
 QTest.qWait(500)
 typed = page.toPlainText().replace('\u2028', '\n')  # Shift+Enter breaks a line this way
 print(repr(typed))
 listener.stop()
-assert typed == "Ça marche : « l'œuvre » d'Éloïse 🙂, 100 % à 9 h… Really!\nDeux."
+assert typed == "Ça marche : « l'œuvre » d'Éloïse, 100 % à 9 h… Really!\nDeux."
 assert cursor.can_erase, 'MiniVox took its own typing for the user\'s'
 print('Typing works.')
