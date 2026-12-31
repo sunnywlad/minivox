@@ -26,6 +26,8 @@ def check():
     sys.path.insert(0, REPO_ROOT)
     import run
 
+    if sys.platform.startswith('linux'):  # GitHub's Linux lacks Qt's screen libraries
+        os.environ['QT_QPA_PLATFORM'] = 'offscreen'
     actions, statuses = [RESTART, QUIT], []
     start = subprocess.run
 
