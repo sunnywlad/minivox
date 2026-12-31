@@ -12,6 +12,7 @@
 | 🔒 **Privé** | Rien ne quitte votre ordinateur |
 | ⏸️ **Pauses** | La phrase se ferme quand vous vous arrêtez, et se rouvre si vous continuez |
 | 🧑 **Accord** | *Je suis content* ou *contente* : vous choisissez |
+| 🔀 **L'anglais dans le français** | *J'ai relu et I think we should start over* s'écrit comme vous l'avez dit. À activer dans les réglages |
 | 📖 **Vos mots** | Noms, corrections, et phrases courtes qui en écrivent de longues |
 | 🗣️ **Mise en forme à la voix** | *À la ligne*, *ouvre les guillemets*... |
 
@@ -21,9 +22,9 @@ Sur un portable de 2019 (Intel i5-10210U, 8 Go de mémoire, sans carte graphique
 
 | Retard sur la voix | Mots faux | Mémoire | Disque |
 |---|---|---|---|
-| 1,5 s | 4,5 % | 220 Mo | 350 Mo |
+| 1,5 s | 4,5 % | 220 Mo | 390 Mo |
 
-<sub>Retard : médiane sur trois longues dictées. Mots faux : 11 sur 244, une seule voix. [Comment c'est mesuré](docs/conception.md)</sub>
+<sub>Retard : médiane sur trois longues dictées. Mots faux : 11 sur 244, une seule voix. Avec l'anglais dans le français : 0,1 s et 65 Mo de plus. [Comment c'est mesuré](docs/conception.md)</sub>
 
 ## Installer
 
@@ -48,7 +49,7 @@ définitif. La touche se change dans les réglages.
 | | |
 |---|---|
 | **Systèmes** | Utilisé chaque jour sous Ubuntu, GNOME, Wayland. Les autres ne sont pas testés |
-| **Langues** | Le français par défaut. [D'autres moteurs](docs/conception.md) en couvrent plus, mais pèsent davantage |
+| **Langues** | Le français, avec des passages anglais de trois mots ou plus. Pour un mot anglais isolé, voir *Mes mots*. [D'autres moteurs](docs/conception.md) en couvrent plus, mais pèsent davantage |
 
 ## Crédits et licence
 

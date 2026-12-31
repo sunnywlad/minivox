@@ -1004,6 +1004,87 @@ def test_vocabulary():
     print('  ok  vocabulary: terms, corrections, additions')
 
 
+def _timed(text, start=0.0, step=0.3):
+    """Words of ``text`` one after the other, as TinyASR returns them; "_" is a silence."""
+    return [{'text': word, 'start': start + i * step, 'end': start + (i + 0.9) * step}
+            for i, word in enumerate(text.split()) if word != '_']
+
+
+def test_two_languages_are_fused():
+    """The second model's words are kept in holes, or where the detector agrees."""
+    from language_fusion import fuse
+
+    def fused(first, second, score=lambda seconds: 0.9):
+        return ' '.join(w['text'] for w in fuse(_timed(first), _timed(second), score))
+
+    # A hole in the French; the capital and the full stop follow the place.
+    assert fused('il a dit _ _ _ _ et voilà', '_ _ _ That sounds good.') \
+        == 'il a dit that sounds good et voilà'
+    assert fused('Il part. _ _ _ _ Oui.', '_ _ We will see.') == 'Il part. We will see. Oui.'
+    assert fused('il dit _ _ _ _ puis', "_ _ I'm not sure") == "il dit I'm not sure puis"
+
+    # Both wrote: nearly the same words, and a detector that hears some English.
+    doubtful = '_ _ «That sowns good to me » et'
+    assert fused('il dit ' + doubtful[4:], '_ _ That sounds good to me.',
+                 lambda s: 0.6 if s < 1 else 0.2) \
+        == 'il dit that sounds good to me et', 'a quote is left alone, or words are lost'
+
+    # French stays: no English heard for sure, words unlike, or too few of them.
+    assert fused('Claude Code Codex et Hermes', 'Clude code codex _ eermes', lambda s: 0.2) \
+        == 'Claude Code Codex et Hermes'
+    assert fused('tout est extérieur au plan', '_ _ exterior or plan', lambda s: 0) \
+        == 'tout est extérieur au plan'
+    assert fused('je vais au marché demain', 'The moment towns with is', lambda s: 0.2) \
+        == 'je vais au marché demain'
+    assert fused('il a _ _ _ dit', '_ _ _ okay then') == 'il a dit'
+    assert fused('il a _ _ _ _ dit', '_ _ thank you very', lambda s: 0.2) == 'il a dit'
+
+    # The detector is not sure yet of the first words, which the French model skipped.
+    assert fused('et _ _ je suis over', '_ I think we should over',
+                 lambda s: 0.3 if s < 0.9 else 0.8) == 'et I think we should over'
+
+    # A word that both models time apart is written once.
+    first = _timed('doesn\'t matter ici')
+    second = [dict(w, start=w['start'] + 0.2, end=w['end'] + 0.2) for w in _timed("it doesn't matter")]
+    assert [w['text'] for w in fuse(first, second, lambda s: 0.9)].count("doesn't") == 1
+    print('  ok  two languages: holes, doubtful words, French left alone')
+
+
+def test_second_model_runs_only_when_called_for():
+    """Each stretch of sound is judged once; plain French never wakes the second model."""
+    from second_language import SAMPLE_RATE, SecondLanguage
+    judged, decoded = [], []
+
+    class Detector:
+        def score(self, audio, _language):
+            judged.append(len(audio))
+            return float(audio.max())
+
+    class Model:
+        def decode(self, audio, *_):
+            decoded.append(len(audio))
+            return _timed('we will see', start=2.0)
+
+    second = SecondLanguage(Model(), Detector(), 'en')
+    listener, french = second.listener(), _timed('On verra.')
+    sound = np.zeros(4 * SAMPLE_RATE, dtype=np.float32)
+    assert listener.complete(french, sound) is french
+    assert judged == [24000] * 6 and not decoded, (judged, decoded)
+    listener.complete(french, sound[SAMPLE_RATE // 4:], starts_at=0.25)  # the window slid
+    assert len(judged) == 6, 'a stretch already heard was judged again'
+
+    sound[2 * SAMPLE_RATE:] = 0.9
+    silent = SecondLanguage(types.SimpleNamespace(decode=lambda *_: decoded.append(0) or []),
+                            Detector(), 'en').listener()
+    assert silent.complete(french, sound) is silent.complete(french, sound) is french
+    assert decoded == [0], 'a passage without words was decoded again'
+    decoded.clear()
+    words = second.listener().complete(french, sound)
+    assert ' '.join(w['text'] for w in words) == 'On verra. we will see' and len(decoded) == 1
+    assert second.listener().complete(french, sound[:SAMPLE_RATE]) is french, 'too short to judge'
+    print('  ok  second model: called by the detector only, each sound judged once')
+
+
 def test_parakeet_word_timing_rules(config_manager, streaming_asr):
     """ts_words: pad offset, TDT durations, late punctuation, window-edge stop."""
     reset_state()
@@ -1521,6 +1602,9 @@ def main():
         ('re-decoding neither doubles words nor loses marks',
          lambda: test_redecoding_neither_doubles_words_nor_loses_marks(real_vendor)),
         ('vocabulary', test_vocabulary),
+        ('two languages are fused', test_two_languages_are_fused),
+        ('the second model runs only when called for',
+         test_second_model_runs_only_when_called_for),
         ('spoken commands', test_spoken_commands),
         ('dictation history', test_dictation_history),
         ('a pause closes the sentence',

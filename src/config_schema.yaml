@@ -11,6 +11,10 @@ model_options:
       value: null
       type: str
       description: "The language code for the transcription in ISO-639-1 format."
+    second_language:
+      value: null
+      type: str
+      description: "TinyASR only. A language also spoken inside the dictation, such as en: passages of three words or more are written in it. Needs models/tinyasr-<code>, which install.sh fetches for en. Empty = one language, and a little less computing."
     temperature:
       value: 0.0
       type: float

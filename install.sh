@@ -45,6 +45,14 @@ fetch "$TINYASR/fr-de.tzf.gz" models/tinyasr-fr/model.tzf \
 fetch "$TINYASR/silero_vad.onnx.gz" models/tinyasr-fr/silero_vad.onnx \
   f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31
 
+say 'English model, for a second language'
+mkdir -p models/tinyasr-en
+fetch "$TINYASR/en-ru-uk.tzf.gz" models/tinyasr-en/model.tzf \
+  78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69
+fetch "$TINYASR/tinylid.bin.gz" models/tinyasr-en/tinylid.bin \
+  fd4535843d26625a3267b5ca269e145007c62188da718672930bb409653e64bc
+ln -sf ../tinyasr-fr/libtinyasr.so ../tinyasr-fr/silero_vad.onnx models/tinyasr-en/
+
 say 'Applications menu'
 applications=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$applications"

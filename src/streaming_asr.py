@@ -227,6 +227,10 @@ class NormalizedOnlineASRProcessor(OnlineASRProcessor):
         buffer.last_commited_time = self.buffer_time_offset
         self.transcript_buffer = buffer
 
+    def process_iter(self):
+        self.asr.window_start = self.buffer_time_offset  # for a backend that remembers sounds
+        return super().process_iter()
+
 
 class InjectedFasterWhisperASR(FasterWhisperASR):
     """whisper_streaming's faster-whisper backend, with our model injected.

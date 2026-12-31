@@ -156,6 +156,20 @@ def test_settings(qt):
     assert not os.path.exists(autostart._entry_path())
 
 
+def test_second_language_is_offered_once_installed(_qt):
+    path = ('model_options', 'common', 'second_language')
+    ConfigManager.set_config_value('tinyasr', 'model_options', 'local', 'engine')
+    os.makedirs(os.path.join('models', 'tinyasr-fr'))
+    window = SettingsWindow()
+    window.show()
+    assert path not in window._readers, 'offered without its model'
+    window.close()
+    os.makedirs(os.path.join('models', 'tinyasr-en'))
+    open(os.path.join('models', 'tinyasr-en', 'tinylid.bin'), 'w').close()
+    window.show()
+    assert window._readers[path]() is None and not window.has_changed()
+
+
 def test_french_has_every_text(_qt):
     """A text shown through tr() and missing in French would stay in English."""
     import re
@@ -173,7 +187,7 @@ def test_french_has_every_text(_qt):
 
 def run():
     checks = [test_a_dictation_ends, test_pill, test_keys, test_settings,
-              test_french_has_every_text]
+              test_second_language_is_offered_once_installed, test_french_has_every_text]
     with tempfile.TemporaryDirectory() as folder:
         os.environ['XDG_CONFIG_HOME'] = os.path.join(folder, 'config')
         os.chdir(folder)

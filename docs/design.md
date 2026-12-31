@@ -118,8 +118,8 @@ recordings (463 s):
 | Engine peak memory | 1,338 MB | 155 MB |
 
 French accuracy is on par (about 1% wrong words each, judged by hand), and
-TinyASR punctuates better. It transcribes one language at a time: an English
-sentence spoken in the middle of French is lost or garbled.
+TinyASR punctuates better. It transcribes one language at a time: see
+[English inside French](#english-inside-french).
 
 ```bash
 scripts/tinyasr/build.sh   # needs git, curl and cargo
@@ -143,6 +143,40 @@ and, if needed, a `heard = written` correction to `corrections.txt`. With
 TinyASR both apply from the next dictation on, without a restart; Parakeet reads
 `hotwords.txt` at startup and ignores corrections. 171 terms were tried with no
 slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
+
+## English inside French
+
+TinyASR has no model for French and English together, and its French model skips
+an English passage or garbles it. With *Second language* set to English
+(`second_language: en`, off by default), three parts share the work:
+
+1. A 4 MB detector, tinylid, judges each stretch of 1.5 s once: French or English?
+2. Where it hears English, the English model decodes that passage only, once more
+   per pass while it lasts, then never again.
+3. The two texts are merged (`src/language_fusion.py`), only where the detector is
+   sure. English goes where the French model wrote nothing. Where both wrote, it
+   also takes most words heard alike, or by a sure detector.
+
+Measured on 31 December 2026 through the application's loop, one speaker with a
+French accent, on the same laptop:
+
+| | French only | With English |
+|---|---|---|
+| Wrong words, 12 sentences, 10 of them mixed (75 s) | 45 of 188 | 14 of 188 |
+| Wrong words, 18 French sentences (102 s) | 11 of 244 | 11 of 244 |
+| Median lag: mixed / French / long dictations | 1.1 / 1.0 / 1.1 s | 1.1 / 1.0 / 1.2 s |
+| Computing time per second of sound, long dictations | 0.38 s | 0.45 s |
+| Engine peak memory, mixed sentences | 157 MB | 222 MB |
+
+The merging rules were tuned on those 12 sentences, so their score flatters them.
+Over 163 windows of 8 s from other recordings, nothing French was changed, and
+the one English sentence they hold was found.
+
+Limits: a passage needs three words, so a lone English word is left to the
+vocabulary. Words typed before the detector hears English stay as they are.
+Two other ways were tried: Parakeet, which dropped the English in two joined
+recordings out of four, and the English model on every window, which took the lag
+of mixed sentences from 1.3 to 2.1 s.
 
 ## Dictating layout, finding a text again, cleaning it
 

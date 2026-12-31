@@ -123,7 +123,7 @@ l'application rejouée sur 12 enregistrements réels (463 s) :
 
 En français, les textes se valent (environ 1 % de mots faux de part et d'autre,
 jugés à la main). TinyASR ponctue mieux. Il ne transcrit qu'une langue à la
-fois : une phrase en anglais dictée au milieu du français est perdue ou déformée.
+fois : voir [L'anglais dans le français](#langlais-dans-le-français).
 
 ```bash
 scripts/tinyasr/build.sh   # demande git, curl et cargo
@@ -148,6 +148,44 @@ trois longues dictées réelles (155 s), rejouées sur le même portable en serv
 redémarrage ; Parakeet lit `hotwords.txt` au démarrage et ignore les
 corrections. 171 termes ont été essayés sans ralentissement. Évitez les termes
 qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
+
+## L'anglais dans le français
+
+TinyASR n'a pas de modèle réunissant le français et l'anglais, et son modèle
+français saute ou déforme un passage anglais. Avec *Seconde langue* réglée sur
+l'anglais (`second_language: en`, éteint par défaut), trois pièces se partagent
+le travail :
+
+1. Un détecteur de 4 Mo, tinylid, juge une seule fois chaque tranche de 1,5 s :
+   français ou anglais ?
+2. Là où il entend de l'anglais, le modèle anglais décode ce seul passage, à
+   chaque passe tant qu'il dure, puis plus jamais.
+3. Les deux textes sont fusionnés (`src/language_fusion.py`), seulement là où le
+   détecteur est sûr. L'anglais va là où le modèle français n'a rien écrit. Là où
+   les deux ont écrit, il faut aussi que la plupart des mots aient été entendus
+   pareil, ou par un détecteur sûr.
+
+Mesuré le 31/12/2026 dans la boucle de l'application, une seule voix à l'accent
+français, sur le même portable :
+
+| | Français seul | Avec l'anglais |
+|---|---|---|
+| Mots faux, 12 phrases dont 10 mêlées (75 s) | 45 sur 188 | 14 sur 188 |
+| Mots faux, 18 phrases françaises (102 s) | 11 sur 244 | 11 sur 244 |
+| Retard médian : mêlé / français / longues dictées | 1,1 / 1,0 / 1,1 s | 1,1 / 1,0 / 1,2 s |
+| Calcul par seconde de son, longues dictées | 0,38 s | 0,45 s |
+| Pic mémoire du moteur, phrases mêlées | 157 Mo | 222 Mo |
+
+Les règles de fusion ont été réglées sur ces 12 phrases : leur score est donc
+flatteur. Sur 163 fenêtres de 8 s tirées d'autres enregistrements, aucun mot
+français n'a été changé, et la seule phrase anglaise qu'ils contiennent a été
+retrouvée.
+
+Limites : un passage demande trois mots, donc un mot anglais isolé relève du
+vocabulaire. Les mots tapés avant que le détecteur entende l'anglais restent tels
+quels. Deux autres voies ont été essayées : Parakeet, qui a perdu l'anglais dans
+deux collages sur quatre, et le modèle anglais sur chaque fenêtre, qui portait le
+retard des phrases mêlées de 1,3 à 2,1 s.
 
 ## Dicter la mise en forme, retrouver et nettoyer un texte
 

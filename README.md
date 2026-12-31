@@ -12,6 +12,7 @@
 | 🔒 **Private** | Nothing leaves your computer |
 | ⏸️ **Pauses** | The sentence closes when you stop, and reopens if you go on |
 | 🧑 **Agreement** | *Je suis content* or *contente*: you choose |
+| 🔀 **English inside French** | *J'ai relu et I think we should start over* is written as you said it. Off until you choose it in the settings |
 | 📖 **Your words** | Names, corrections, and short phrases that write long texts |
 | 🗣️ **Voice formatting** | *À la ligne*, *ouvre les guillemets*... |
 
@@ -21,9 +22,9 @@ On a 2019 laptop (Intel i5-10210U, 8 GB of RAM, no graphics card):
 
 | Delay behind the voice | Wrong words | Memory | Disk |
 |---|---|---|---|
-| 1.5 s | 4.5 % | 220 MB | 350 MB |
+| 1.5 s | 4.5 % | 220 MB | 390 MB |
 
-<sub>Delay: median over three long dictations. Wrong words: 11 of 244, one speaker. [How it was measured](docs/design.md)</sub>
+<sub>Delay: median over three long dictations. Wrong words: 11 of 244, one speaker. With English inside French: 0.1 s and 65 MB more. [How it was measured](docs/design.md)</sub>
 
 ## Install
 
@@ -51,7 +52,7 @@ can be changed in the settings.
 | | |
 |---|---|
 | **Systems** | Used daily on Ubuntu, GNOME, Wayland. Others are untested |
-| **Languages** | French by default. [Other engines](docs/design.md) cover more, but are heavier |
+| **Languages** | French, with English passages of three words or more. For a lone English word, use *My words*. [Other engines](docs/design.md) cover more, but are heavier |
 
 ## Credits
 

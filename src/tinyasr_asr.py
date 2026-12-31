@@ -19,10 +19,12 @@ import os
 import numpy as np
 
 from parakeet_asr import SAMPLE_RATE, SentenceEnds, strip_edge_punctuation
+from second_language import LanguageDetector, SecondLanguage
 from utils import ConfigManager
 from vocabulary import Vocabulary
 
 DEFAULT_MODEL_DIR = os.path.join('models', 'tinyasr-fr')
+DETECTOR_FILE = 'tinylid.bin'
 LIBRARY_VERSION = 10
 _ERROR_BYTES = 512
 
@@ -31,13 +33,14 @@ class TinyModel:
     """The native library and one loaded model."""
 
     def __init__(self, model_dir, threads):
+        self.second = None  # a SecondLanguage, when one is heard beside this model's
         lib = ctypes.CDLL(os.path.abspath(os.path.join(model_dir, 'libtinyasr.so')))
         if lib.tinyasr_version() != LIBRARY_VERSION:
             raise RuntimeError(f'libtinyasr.so must be API version {LIBRARY_VERSION}.')
         lib.tinyasr_load_file.restype = ctypes.c_void_p
         lib.tinyasr_file_new.restype = ctypes.c_void_p
         lib.tinyasr_file_next.restype = ctypes.c_char_p
-        self._lib = lib
+        self.library = lib
         self._error = ctypes.create_string_buffer(_ERROR_BYTES)
         self._models = ctypes.c_void_p(lib.tinyasr_load_file(
             os.path.join(model_dir, 'model.tzf').encode(),
@@ -49,7 +52,7 @@ class TinyModel:
 
     def decode(self, audio, language, terms, bias):
         """Decode one window; returns ``[{'text', 'start', 'end'}, ...]``."""
-        lib = self._lib
+        lib = self.library
         run = ctypes.c_void_p(lib.tinyasr_file_new(
             self._models, language.encode(), ctypes.c_uint32(0),
             self._error, ctypes.c_size_t(_ERROR_BYTES)))
@@ -77,7 +80,29 @@ def create_tiny_model():
     model_dir = local_options.get('tinyasr_model_dir') or DEFAULT_MODEL_DIR
     if not os.path.isdir(model_dir):
         raise FileNotFoundError(f'TinyASR model not found in {model_dir!r}; see the README.')
-    return TinyModel(model_dir, local_options.get('cpu_threads') or 2)
+    threads = local_options.get('cpu_threads') or 2
+    model = TinyModel(model_dir, threads)
+    common_options = ConfigManager.get_config_section('model_options', 'common') or {}
+    model.second = _load_second_language(
+        model_dir, common_options.get('language') or 'fr',
+        common_options.get('second_language'), threads)
+    return model
+
+
+def _load_second_language(first_dir, first, second, threads):
+    """The second language's model, kept beside the first one; None without it."""
+    if not second or second == first:
+        return None
+    folder = os.path.join(os.path.dirname(first_dir.rstrip(os.sep)), f'tinyasr-{second}')
+    detector_path = os.path.join(folder, DETECTOR_FILE)
+    try:
+        model = TinyModel(folder, threads)
+        detector = LanguageDetector(model.library, detector_path, (first, second))
+    except (OSError, RuntimeError) as error:  # the first language must still work
+        ConfigManager.console_print(
+            f'Second language {second!r} left out ({error}); install.sh fetches its model.')
+        return None
+    return SecondLanguage(model, detector, second)
 
 
 class TinyASR(SentenceEnds):
@@ -90,7 +115,9 @@ class TinyASR(SentenceEnds):
         self.language = language
         self.vocabulary = vocabulary or Vocabulary([])
         self.bias = bias
+        self.window_start = 0.0  # where the window decoded next starts in the dictation
         self._window_seconds = 0.0
+        self._second = model.second.listener() if model.second else None
 
     @classmethod
     def from_config(cls, model):
@@ -104,7 +131,8 @@ class TinyASR(SentenceEnds):
     def transcribe(self, audio, init_prompt=''):
         """Decode one window. ``init_prompt`` is accepted and ignored."""
         self._window_seconds = len(audio) / float(SAMPLE_RATE)
-        return self.model.decode(audio, self.language, self.vocabulary.terms, self.bias)
+        words = self.model.decode(audio, self.language, self.vocabulary.terms, self.bias)
+        return self._second.complete(words, audio, self.window_start) if self._second else words
 
     def transcribe_text(self, audio):
         """Whole-utterance transcription, for the non-streaming modes."""

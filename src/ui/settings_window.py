@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
 
 import autostart
 from microphones import list_microphones, system_microphone
+from tinyasr_asr import DETECTOR_FILE
 from ui.i18n import LANGUAGES, tr
 from ui.key_button import KeyButton
 from ui.switch import Switch
@@ -28,6 +29,7 @@ API_KEY = ('model_options', 'api', 'api_key')
 SIMPLE_OPTIONS = {
     ('recording_options', 'activation_key'), ('recording_options', 'recording_mode'),
     ('recording_options', 'sound_device'), ('model_options', 'common', 'language'),
+    ('model_options', 'common', 'second_language'),
     ('misc', 'noise_on_completion'), ('misc', 'hide_status_window'),
     ('misc', 'interface_language'), ('post_processing', 'spoken_commands'),
     ('post_processing', 'speaker_gender')}
@@ -271,6 +273,7 @@ class SettingsWindow(QWidget):
                  (HOLD, tr('Hold the key while speaking'))],
                 'recording_options', 'recording_mode')),
             (tr('Language spoken'), None, self._speech_language()),
+            *self._second_language_rows(),
             (tr('Microphone'), None, self._microphone())])
         rows = [
             (tr('Sound at the end'), None, self._switch('misc', 'noise_on_completion')),
@@ -382,15 +385,35 @@ class SettingsWindow(QWidget):
             return self._list([(None, tr('Detect'))] + list(SPEECH_LANGUAGES.items()),
                               'model_options', 'common', 'language')
         folder_path = ('model_options', 'local', 'tinyasr_model_dir')
-        parent = os.path.dirname(self._current(folder_path) or '') or 'models'
-        codes = sorted(name[len(TINYASR_PREFIX):] for name in os.listdir(parent)
-                       if name.startswith(TINYASR_PREFIX)) if os.path.isdir(parent) else []
+        parent, codes = self._tinyasr_languages()
         box = self._list([(code, SPEECH_LANGUAGES.get(code, code)) for code in codes],
                          'model_options', 'common', 'language')
         if len(codes) > 1:
-            self._readers[folder_path] = lambda: os.path.join(
-                parent, TINYASR_PREFIX + box.currentData())
+            self._readers[folder_path] = lambda: (
+                os.path.join(parent, TINYASR_PREFIX + box.currentData())
+                if box.currentData() else self._current(folder_path))
         return box
+
+    def _tinyasr_languages(self):
+        """The folder of the TinyASR models, and the languages installed there."""
+        current = self._current(('model_options', 'local', 'tinyasr_model_dir'))
+        parent = os.path.dirname(current or '') or 'models'
+        names = os.listdir(parent) if os.path.isdir(parent) else []
+        return parent, sorted(name[len(TINYASR_PREFIX):] for name in names
+                              if name.startswith(TINYASR_PREFIX))
+
+    def _second_language_rows(self):
+        """One row, or none without a model able to listen beside the first."""
+        if self._current(('model_options', 'local', 'engine')) != 'tinyasr':
+            return []
+        parent, codes = self._tinyasr_languages()
+        codes = [code for code in codes if os.path.isfile(
+            os.path.join(parent, TINYASR_PREFIX + code, DETECTOR_FILE))]
+        if not codes:
+            return []
+        return [(tr('Second language'), tr('For sentences that mix two languages'), self._list(
+            [(None, tr('None'))] + [(code, SPEECH_LANGUAGES.get(code, code)) for code in codes],
+            'model_options', 'common', 'second_language'))]
 
     def _advanced_widget(self, path, option):
         if option['type'] == 'bool':
