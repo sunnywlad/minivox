@@ -59,7 +59,7 @@ can be changed in the settings. Drag the small pill wherever you like: it comes 
 
 | | |
 |---|---|
-| **Systems** | Used daily on Ubuntu, GNOME, Wayland. On 64-bit Windows, tried by automatic checks, not yet in daily use. No Mac version |
+| **Systems** | Windows and Linux, 64-bit |
 | **Languages** | French, with English passages of a few words or more. For a lone English word, use *My words*. To dictate in French only, set *Second language* to *None*. [Other engines](docs/design.md) cover more, but are heavier |
 
 ## Credits

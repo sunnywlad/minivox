@@ -57,7 +57,7 @@ revient la fois suivante.
 
 | | |
 |---|---|
-| **Systèmes** | Utilisé chaque jour sous Ubuntu, GNOME, Wayland. Sous Windows 64 bits, essayé par des contrôles automatiques, pas encore au quotidien. Pas de version Mac |
+| **Systèmes** | Windows et Linux, 64 bits |
 | **Langues** | Le français, avec des passages anglais de quelques mots ou plus. Pour un mot anglais isolé, voir *Mes mots*. Pour ne dicter qu'en français, réglez *Seconde langue* sur *Aucune*. [D'autres moteurs](docs/conception.md) en couvrent plus, mais pèsent davantage |
 
 ## Crédits et licence
