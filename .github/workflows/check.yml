@@ -3,7 +3,8 @@
 name: Check
 on:
   push:
-    branches: [windows]
+    branches: [main]
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 permissions:
   contents: read
