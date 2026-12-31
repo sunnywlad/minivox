@@ -4,6 +4,8 @@ import signal
 import time
 from pynput.keyboard import Controller as PynputController, Key as PynputKey
 
+import windows
+
 from focused_app import typing_in_a_terminal
 from typed_text import split_erasures
 from utils import ConfigManager
@@ -31,6 +33,8 @@ class InputSimulator:
         Initialize the InputSimulator with the specified configuration.
         """
         self.input_method = ConfigManager.get_config_value('post_processing', 'input_method')
+        if windows.WINDOWS:
+            self.input_method = 'pynput'  # the only one there
         self.dotool_process = None
         self._dotool_done_at = 0.0
 
@@ -84,10 +88,19 @@ class InputSimulator:
             text (str): The text to type.
             interval (float): The interval between keystrokes in seconds.
         """
+        newline = self._keys(self._newline_key()) if '\n' in text else None
         for char in [PynputKey.backspace] * erased + list(text):
-            self.keyboard.press(char)
-            self.keyboard.release(char)
+            keys = newline if char == '\n' else [char]
+            for key in keys:
+                self.keyboard.press(key)
+            for key in reversed(keys):
+                self.keyboard.release(key)
             time.sleep(interval)
+
+    @staticmethod
+    def _keys(combination):
+        """'shift+enter' as pynput's keys."""
+        return [getattr(PynputKey, name, name) for name in combination.split('+')]
 
     def _typewrite_ydotool(self, erased, text, interval):
         """
@@ -153,9 +166,10 @@ class InputSimulator:
         """
         options = ConfigManager.get_config_section('post_processing')
         terminal_key = options.get('newline_key') or 'enter'
-        if typing_in_a_terminal():
-            return terminal_key
-        return options.get('newline_key_elsewhere') or terminal_key
+        elsewhere_key = options.get('newline_key_elsewhere') or terminal_key
+        if windows.WINDOWS:
+            return windows.newline_key(windows.foreground_program(), terminal_key, elsewhere_key)
+        return terminal_key if typing_in_a_terminal() else elsewhere_key
 
     def remaining_typing_seconds(self):
         """Estimated seconds until asynchronously queued keystrokes finish typing."""

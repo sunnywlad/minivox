@@ -1,7 +1,9 @@
-"""Start MiniVox with the desktop session, through the freedesktop autostart folder."""
+"""Start MiniVox with the desktop session: freedesktop folder, or Windows registry."""
 
 import os
 import sys
+
+from windows import WINDOWS
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENTRY = '''[Desktop Entry]
@@ -12,6 +14,8 @@ Icon={icon}
 Terminal=false
 X-GNOME-Autostart-enabled=true
 '''
+RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
+RUN_NAME = 'MiniVox'
 
 
 def _entry_path():
@@ -20,14 +24,34 @@ def _entry_path():
 
 
 def is_supported():
-    return sys.platform.startswith('linux')
+    return WINDOWS or sys.platform.startswith('linux')
+
+
+def entry():
+    """What the system will run or read at the next session; None when it is off."""
+    if WINDOWS:
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+                return winreg.QueryValueEx(key, RUN_NAME)[0]
+        except FileNotFoundError:
+            return None
+    try:
+        with open(_entry_path(), encoding='utf-8') as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
 
 
 def is_enabled():
-    return os.path.exists(_entry_path())
+    return entry() is not None
 
 
 def set_enabled(enabled):
+    if WINDOWS:
+        _set_run_value(f'"{_windowed_python()}" "{os.path.join(APP_DIR, "run.py")}"'
+                       if enabled else None)
+        return
     path = _entry_path()
     if enabled:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -36,3 +60,17 @@ def set_enabled(enabled):
                                  icon=os.path.join(APP_DIR, 'assets', 'logo.png')))
     elif os.path.exists(path):
         os.remove(path)
+
+
+def _windowed_python():
+    """The Python running now, in its version without a console."""
+    return os.path.join(os.path.dirname(sys.executable), 'pythonw.exe')
+
+
+def _set_run_value(command):
+    import winreg
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+        if command is not None:
+            winreg.SetValueEx(key, RUN_NAME, 0, winreg.REG_SZ, command)
+        elif is_enabled():
+            winreg.DeleteValue(key, RUN_NAME)

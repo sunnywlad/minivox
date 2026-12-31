@@ -1343,7 +1343,13 @@ def test_a_line_break_is_a_key(config_manager):
     """dotool reads one command per line: a raw break would be a command."""
     import io
     import focused_app
+    import windows
     from input_simulation import InputSimulator
+    for program, key in (('winword.exe', 'enter'), ('excel.exe', 'alt+enter'),
+                         ('windowsterminal.exe', 'ctrl+j'), ('ms-teams.exe', 'shift+enter'),
+                         ('', 'shift+enter')):
+        assert windows.newline_key(program, 'ctrl+j', 'shift+enter') == key, program
+    windows.WINDOWS = False  # what follows is Linux's way, checked everywhere
     config_manager.set_config_value('ctrl+j', 'post_processing', 'newline_key')
     config_manager.set_config_value('shift+enter', 'post_processing', 'newline_key_elsewhere')
     # None: no answer. '': no listed terminal has the focus.

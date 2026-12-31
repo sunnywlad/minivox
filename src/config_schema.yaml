@@ -233,11 +233,11 @@ post_processing:
   newline_key:
     value: null
     type: str
-    description: "dotool only. Key pressed by 'à la ligne' in a terminal, such as ctrl+j. Empty = the command is off everywhere. Beware: many terminals read shift+enter as Enter, which sends the message."
+    description: "Key pressed by 'à la ligne' in a terminal, such as ctrl+j. Empty = the command is off everywhere. Beware: many terminals read shift+enter as Enter, which sends the message."
   newline_key_elsewhere:
     value: shift+enter
     type: str
-    description: "dotool on GNOME only. Key pressed by 'à la ligne' when the focused window is not a terminal. Empty = same key as in a terminal."
+    description: "GNOME and Windows. Key pressed by 'à la ligne' when the focused window is not a terminal; on Windows, Word and the like get Enter. Empty = same key as in a terminal."
   speaker_gender:
     value: null
     type: str

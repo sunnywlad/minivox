@@ -76,7 +76,7 @@ class ConfigManager:
             base_dir = os.path.dirname(os.path.abspath(__file__))
             schema_path = os.path.join(base_dir, 'config_schema.yaml')
 
-        with open(schema_path, 'r') as file:
+        with open(schema_path, encoding='utf-8') as file:
             schema = yaml.safe_load(file)
         return schema
 
@@ -106,7 +106,7 @@ class ConfigManager:
 
         if config_path and os.path.isfile(config_path):
             try:
-                with open(config_path, 'r') as file:
+                with open(config_path, encoding='utf-8') as file:
                     user_config = yaml.safe_load(file) or {}
                     deep_update(self.config, user_config)
             except yaml.YAMLError:
@@ -126,7 +126,7 @@ class ConfigManager:
         try:
             saved = {}
             if os.path.isfile(config_path):
-                with open(config_path, 'r') as file:
+                with open(config_path, encoding='utf-8') as file:
                     saved = yaml.safe_load(file) or {}
             cls._set(saved, value, keys)
             cls._write(saved, config_path)
@@ -136,7 +136,7 @@ class ConfigManager:
     @staticmethod
     def _write(config, config_path):
         unfinished_path = config_path + '.tmp'
-        with open(unfinished_path, 'w') as file:
+        with open(unfinished_path, 'w', encoding='utf-8') as file:
             yaml.dump(config, file, default_flow_style=False)
         os.replace(unfinished_path, config_path)  # never leaves half a file
 

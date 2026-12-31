@@ -4,7 +4,7 @@ import threading
 
 import sounddevice
 import soundfile
-from PyQt5.QtCore import QObject, QPoint, QTimer
+from PyQt5.QtCore import QObject, QPoint, Qt, QTimer
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
 
@@ -22,6 +22,7 @@ from typed_text import CursorGuard, split_erasures
 from focused_app import look_ahead
 from input_simulation import InputSimulator
 from utils import ConfigManager
+from windows import WINDOWS
 
 
 LOGO_PATH = os.path.join('assets', 'logo.png')
@@ -29,6 +30,7 @@ CHIME_PATH = os.path.join('assets', 'chime.wav')
 CHIME_VOLUME = 0.18
 NOTE_SECONDS = 4
 HISTORY_LABEL_CHARS = 60
+RESTART_STATUS = 75  # tells run.py to start it again
 TAP_SECONDS = 0.5  # on a touchpad, a drag begins with a tap
 
 
@@ -39,6 +41,9 @@ class MiniVoxApp(QObject):
         """
         super().__init__()
         self.restarting = False
+        if WINDOWS:  # most laptops there enlarge everything
+            QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
+            QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps)
         # GNOME finds the name and icon to show through these two.
         self.app = QApplication(['minivox'] + sys.argv[1:])
         self.app.setApplicationName('minivox')
@@ -313,9 +318,7 @@ class MiniVoxApp(QObject):
         Start the application.
         """
         status = self.app.exec_()
-        if self.restarting:
-            os.execv(sys.executable, [sys.executable] + sys.argv)
-        sys.exit(status)
+        sys.exit(RESTART_STATUS if self.restarting else status)
 
 
 if __name__ == '__main__':

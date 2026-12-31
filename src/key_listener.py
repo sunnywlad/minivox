@@ -3,6 +3,7 @@ from enum import Enum, auto
 from typing import Callable, Set
 
 from utils import ConfigManager
+from windows import WINDOWS
 
 
 class InputEvent(Enum):
@@ -377,7 +378,7 @@ class KeyListener:
     @property
     def hears_only_the_user(self):
         """False when what MiniVox types comes back as if the user had typed it."""
-        return isinstance(self.active_backend, EvdevBackend)
+        return isinstance(self.active_backend, EvdevBackend) or WINDOWS
 
     def start(self):
         """Start the active backend, once: a second one would hear every key twice."""
@@ -869,13 +870,19 @@ class PynputBackend(InputBackend):
         event_type = InputEvent.KEY_PRESS if is_press else InputEvent.KEY_RELEASE
         return key_code, event_type
 
-    def _on_keyboard_press(self, key):
+    # ``injected``: typed by a program, such as MiniVox. Only Windows tells.
+
+    def _on_keyboard_press(self, key, injected=False):
         """Handle keyboard press events."""
+        if injected:
+            return
         translated_event = self._translate_key_event((key, True))
         self.on_input_event(translated_event)
 
-    def _on_keyboard_release(self, key):
+    def _on_keyboard_release(self, key, injected=False):
         """Handle keyboard release events."""
+        if injected:
+            return
         translated_event = self._translate_key_event((key, False))
         self.on_input_event(translated_event)
 

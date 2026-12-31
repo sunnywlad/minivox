@@ -4,8 +4,11 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 
+from PyQt5.QtCore import QSettings
 from PyQt5.QtGui import QPalette
 from PyQt5.QtWidgets import QApplication
+
+from windows import WINDOWS
 
 
 @dataclass(frozen=True)
@@ -25,11 +28,17 @@ LIGHT = Theme(ground='#f5f4f0', card='#ffffff', ink='#1d2421', soft='#66706b', l
 DARK = Theme(ground='#151917', card='#1f2522', ink='#edf0ed', soft='#9ba6a0', line='#353d39',
              accent='#5cc9b0', on_accent='#151917', pill='#121614')
 
+WINDOWS_COLOURS = (r'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion'
+                   r'\Themes\Personalize')
+
 VOICE, WAIT, ALERT = '#12a085', '#e0a020', '#d8492a'
 
 
 def current_theme():
-    """The desktop's choice; Qt 5 only knows it through GNOME's own setting."""
+    """The desktop's choice, which Qt 5 does not know by itself."""
+    if WINDOWS:
+        light = QSettings(WINDOWS_COLOURS, QSettings.NativeFormat).value('AppsUseLightTheme', 1)
+        return LIGHT if int(light) else DARK
     if shutil.which('gsettings'):
         try:
             answer = subprocess.run(

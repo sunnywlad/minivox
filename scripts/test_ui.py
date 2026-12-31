@@ -29,6 +29,7 @@ from ui.i18n import _FRENCH, set_language, tr  # noqa: E402
 from ui.key_button import key_name  # noqa: E402
 from ui.settings_window import SettingsWindow  # noqa: E402
 from utils import ConfigManager  # noqa: E402
+from windows import WINDOWS  # noqa: E402
 
 
 class _Screen:
@@ -190,7 +191,7 @@ def test_settings(qt):
     window = SettingsWindow()
     window.show()
     assert not window.has_changed(), window.new_values()
-    assert not os.path.exists(autostart._entry_path())
+    assert not autostart.is_enabled()
 
     window._keys[0]._finish('f10')
     window._tables[0]._insert(['Alyra'])
@@ -207,13 +208,13 @@ def test_settings(qt):
     assert ConfigManager.get_config_value('recording_options', 'activation_key') == 'f10'
     assert open('hotwords.txt', encoding='utf-8').read() == 'Merion\nAlyra\n'
     assert open('corrections.txt', encoding='utf-8').read() == 'alira = Alyra\n'
-    assert 'minivox.sh' in open(autostart._entry_path()).read()
+    assert ('run.py' if WINDOWS else 'minivox.sh') in autostart.entry()
 
     window.show()
     assert not window.has_changed()
     window._autostart.setChecked(False)
     assert window.save()
-    assert not os.path.exists(autostart._entry_path())
+    assert not autostart.is_enabled()
 
 
 def test_second_language_is_offered_once_installed(_qt):
@@ -255,6 +256,7 @@ def run():
               test_keys, test_settings,
               test_second_language_is_offered_once_installed, test_french_has_every_text]
     with tempfile.TemporaryDirectory() as folder:
+        autostart.RUN_KEY = r'Software\MiniVox checks'  # not this computer's own
         os.environ['XDG_CONFIG_HOME'] = os.path.join(folder, 'config')
         os.chdir(folder)
         os.mkdir('src')
