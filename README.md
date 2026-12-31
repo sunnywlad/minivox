@@ -52,7 +52,7 @@ can be changed in the settings.
 | | |
 |---|---|
 | **Systems** | Used daily on Ubuntu, GNOME, Wayland. Others are untested |
-| **Languages** | French, with English passages of three words or more. For a lone English word, use *My words*. [Other engines](docs/design.md) cover more, but are heavier |
+| **Languages** | French, with English passages of a few words or more. For a lone English word, use *My words*. To dictate in French only, set *Second language* to *None*. [Other engines](docs/design.md) cover more, but are heavier |
 
 ## Credits
 

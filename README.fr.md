@@ -49,7 +49,7 @@ définitif. La touche se change dans les réglages.
 | | |
 |---|---|
 | **Systèmes** | Utilisé chaque jour sous Ubuntu, GNOME, Wayland. Les autres ne sont pas testés |
-| **Langues** | Le français, avec des passages anglais de trois mots ou plus. Pour un mot anglais isolé, voir *Mes mots*. [D'autres moteurs](docs/conception.md) en couvrent plus, mais pèsent davantage |
+| **Langues** | Le français, avec des passages anglais de quelques mots ou plus. Pour un mot anglais isolé, voir *Mes mots*. Pour ne dicter qu'en français, réglez *Seconde langue* sur *Aucune*. [D'autres moteurs](docs/conception.md) en couvrent plus, mais pèsent davantage |
 
 ## Crédits et licence
 
