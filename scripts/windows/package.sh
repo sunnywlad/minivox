@@ -20,6 +20,9 @@ python -m pip install --quiet --target "$out/python/Lib/site-packages" -r requir
 
 git archive HEAD assets src run.py LICENSE | tar -x -C "$out"
 cp -rL models/tinyasr-fr models/tinyasr-en "$out/models/"
+cp scripts/windows/THIRD-PARTY.txt "$out/"
+fetch "https://raw.githubusercontent.com/dkaraush/tinyasr/$TINYASR_COMMIT/LICENSE" \
+  "$out/LICENSE.tinyasr" cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 
 MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Qp "/DVersion=$version" \
   'scripts\windows\installer.iss'

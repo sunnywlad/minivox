@@ -13,6 +13,7 @@ install() { dist/MiniVox-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART; }
 
 install
 [ -f "$shortcut" ]
+[ -f "$app/LICENSE.tinyasr" ]
 explorer.exe "$(cygpath -w "$shortcut")" || true  # it always exits with 1
 for _ in $(seq 40); do grep -q F9 "$app/minivox.log" 2> /dev/null && break; sleep 1; done
 cat "$app/minivox.log"
