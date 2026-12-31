@@ -133,6 +133,8 @@ def _fitted(passage, before, after):
     opens_sentence = not before or before[-1]['text'].rstrip('» ')[-1:] in tuple('.!?')
     if not opens_sentence and first['text'].split("'")[0] != 'I':
         first['text'] = first['text'][:1].lower() + first['text'][1:]
+    if last['text'].endswith('...'):  # the model's way to say that its sound was cut
+        last['text'] = last['text'][:-2]
     if after and after[0]['text'].lstrip('« ')[:1].islower():
         last['text'] = last['text'].rstrip(PUNCTUATION + ' ')
     return passage

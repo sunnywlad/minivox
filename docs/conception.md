@@ -153,7 +153,7 @@ qui sonnent comme un mot courant : « Dune » a transformé un « d'une ».
 
 TinyASR n'a pas de modèle réunissant le français et l'anglais, et son modèle
 français saute ou déforme un passage anglais. Avec *Seconde langue* réglée sur
-l'anglais (`second_language: en`, éteint par défaut), trois pièces se partagent
+l'anglais (`second_language: en`, par défaut), trois pièces se partagent
 le travail :
 
 1. Un détecteur de 4 Mo, tinylid, juge une seule fois chaque tranche de 1,5 s :

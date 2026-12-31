@@ -12,7 +12,7 @@
 | 🔒 **Privé** | Rien ne quitte votre ordinateur |
 | ⏸️ **Pauses** | La phrase se ferme quand vous vous arrêtez, et se rouvre si vous continuez |
 | 🧑 **Accord** | *Je suis content* ou *contente* : vous choisissez |
-| 🔀 **L'anglais dans le français** | *J'ai relu et I think we should start over* s'écrit comme vous l'avez dit. À activer dans les réglages |
+| 🔀 **L'anglais dans le français** | *J'ai relu et I think we should start over* s'écrit comme vous l'avez dit |
 | 📖 **Vos mots** | Noms, corrections, et phrases courtes qui en écrivent de longues |
 | 🗣️ **Mise en forme à la voix** | *À la ligne*, *ouvre les guillemets*... |
 
@@ -22,9 +22,9 @@ Sur un portable de 2019 (Intel i5-10210U, 8 Go de mémoire, sans carte graphique
 
 | Retard sur la voix | Mots faux | Mémoire | Disque |
 |---|---|---|---|
-| 1,5 s | 4,5 % | 220 Mo | 390 Mo |
+| 1,5 s | 4,5 % | 300 Mo | 390 Mo |
 
-<sub>Retard : médiane sur trois longues dictées. Mots faux : 11 sur 244, une seule voix. Avec l'anglais dans le français : 0,1 s et 65 Mo de plus. [Comment c'est mesuré](docs/conception.md)</sub>
+<sub>Retard : médiane sur trois longues dictées. Mots faux : 11 sur 244, une seule voix. Sans l'anglais dans le français : 65 Mo de mémoire en moins. [Comment c'est mesuré](docs/conception.md)</sub>
 
 ## Installer
 

@@ -167,7 +167,12 @@ def test_second_language_is_offered_once_installed(_qt):
     os.makedirs(os.path.join('models', 'tinyasr-en'))
     open(os.path.join('models', 'tinyasr-en', 'tinylid.bin'), 'w').close()
     window.show()
-    assert window._readers[path]() is None and not window.has_changed()
+    assert window._readers[path]() == 'en' and not window.has_changed(), 'not on by default'
+
+    ConfigManager.set_config_value(None, *path)  # "None" chosen, then saved
+    ConfigManager.save_config()
+    ConfigManager.reload_config()
+    assert ConfigManager.get_config_value(*path) is None, 'the default came back'
 
 
 def test_french_has_every_text(_qt):

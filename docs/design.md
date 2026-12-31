@@ -148,7 +148,7 @@ slowdown. Avoid terms that sound like a common word: "Dune" broke a "d'une".
 
 TinyASR has no model for French and English together, and its French model skips
 an English passage or garbles it. With *Second language* set to English
-(`second_language: en`, off by default), three parts share the work:
+(`second_language: en`, the default), three parts share the work:
 
 1. A 4 MB detector, tinylid, judges each stretch of 1.5 s once: French or English?
 2. Where it hears English, the English model decodes that passage only, once more

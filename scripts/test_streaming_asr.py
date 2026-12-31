@@ -1022,6 +1022,7 @@ def test_two_languages_are_fused():
         == 'il a dit that sounds good et voilà'
     assert fused('Il part. _ _ _ _ Oui.', '_ _ We will see.') == 'Il part. We will see. Oui.'
     assert fused('il dit _ _ _ _ puis', "_ _ I'm not sure") == "il dit I'm not sure puis"
+    assert fused('Bon _ _ _ Et après', '_ see you tomorrow...') == 'Bon see you tomorrow. Et après'
 
     # Both wrote: nearly the same words, and a detector that hears some English.
     doubtful = '_ _ «That sowns good to me » et'

@@ -6,8 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [MiniVox 1.1.0] - 2026-12-31
 ### Added
-- English inside French: with a second language chosen in the settings, a passage of
-  three words or more is written in it. Off by default. Run `install.sh` again to fetch
+- English inside French: a passage of three words or more is written in English. On by
+  default, set by *Second language* in the settings. Run `install.sh` again to fetch
   its model (41 MB). Measures: [docs/design.md](docs/design.md#english-inside-french).
 
 ## [MiniVox 1.0.0] - 2026-12-30
