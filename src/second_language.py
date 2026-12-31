@@ -11,9 +11,9 @@ import ctypes
 import numpy as np
 
 from language_fusion import fuse
+from parakeet_asr import SAMPLE_RATE
 from utils import ConfigManager
 
-SAMPLE_RATE = 16000
 STRETCH_SECONDS = 1.5  # what the detector hears at once: less is a guess
 STEP_SECONDS = 0.5
 MARGIN_SECONDS = 0.5   # sound added on both sides of a passage for the model
