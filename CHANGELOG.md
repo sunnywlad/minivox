@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [MiniVox 1.2.0] - 2027-01-01
 ### Added
 - Punctuation said by its name, in French and English: "virgule", "point", "deux
   points", "comma"... "Une virgule" or "à quel point" stay words.
